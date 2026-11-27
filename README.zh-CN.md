@@ -57,7 +57,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ## 只启用部分扩展
 
-本包含 8 个扩展，三种方式精确控制启用哪些：
+本包含 9 个扩展，三种方式精确控制启用哪些：
 
 **1. 交互式** —— 安装后在 `pi config` 里逐个开关
 
@@ -96,10 +96,62 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 | `slash-anywhere` | 补全 | 句中触发 `/命令` 与 skill 补全（`$cmd` 自动、`/cmd` + Tab 手动） |
 | `symbol-reference` | `#` 补全 | 输入项目符号名，插入带文件位置的引用；CLI 可替换 |
 | `md-code-bg` | 渲染 | markdown 行内代码背景色 |
+| `acp` | `acp/*` 模型 | 在 Pi 中驱动 ACP v1 stdio agent，支持流式输出、权限审批和会话恢复 |
 
 所有配置都从 `~/.pi/agent/settings.json` 读取，**全部可省略**——每个扩展都有合理默认值
 
 ## 各扩展说明
+
+### ACP Provider
+
+安装并登录 ACP CLI，然后在用户级 `~/.pi/agent/settings.json` 中配置：
+
+```jsonc
+{
+  "acp": {
+    "agents": {
+      "agy": {
+        "command": "agy",
+        "args": ["acp"],
+        "autoApproveTools": false, // false 手动；true 或 "allow_once" 每次选仅本次允许；"allow_always" 始终允许
+        "env": {},                 // 可选：子进程环境变量
+        "timeoutMs": 15000, // 可选：单个设置或恢复请求的超时（毫秒）
+        "hooks": [
+          { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
+        ]
+        // 如需指定认证方式，添加 "authMethod"；默认沿用 CLI 登录
+      },
+      "opencode": { "command": "opencode", "args": ["acp"] }
+    }
+  }
+}
+```
+
+- `/model`：选后端公布的具体模型；没有可用目录时显示 `Backend default`。模型目录缓存 24 小时
+- `/acp-refresh`：立即刷新 ACP 模型列表
+- `/resume`：后端支持时续聊；`/tree` 回溯或 `/fork` 后开启新 ACP 会话，不回滚文件
+
+`PI_ACP_AGENTS` 可按 agent 覆盖配置，值为 `null` 可禁用该 agent。自动审批只选指定选项；后端未提供则取消。`allow_always` 的生效范围和持久化由后端决定
+
+**ACP Hooks**：`events` 匹配 `update.sessionUpdate`。脚本在会话目录下运行，从 stdin 读取一行 JSON。例如后端上报编辑完成时可能收到：
+
+```json
+{
+  "agentId": "agy",
+  "cwd": "/workspace/demo",
+  "sessionId": "session-42",
+  "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call-7",
+    "status": "completed",
+    "content": [
+      { "type": "diff", "path": "/workspace/demo/main.ts", "oldText": "before", "newText": "after" }
+    ]
+  }
+}
+```
+
+`agentId` 是配置里的键，`sessionId` 是 **ACP 后端**的会话 ID，不是 Pi 会话 ID。`update` 是 SDK 校验后的 [ACP `SessionUpdate`](https://agentclientprotocol.com/protocol/v1/prompt-turn)，字段随事件而变。上例的 `status` 和 `content` 都可能缺省，也可能分开上报；需要时按 `toolCallId` 合并。脚本不会阻塞后端，不要用它并发格式化文件
 
 ### ask_user
 

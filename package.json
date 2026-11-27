@@ -1,6 +1,6 @@
 {
   "name": "@jl-org/pi-exts",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Extension bundle for the Pi coding agent: ask_user dialog tool, /yank picker, statusline with provider quotas, session auto-rename, mid-sentence slash completion, and more",
   "type": "module",
   "license": "MIT",
@@ -25,6 +25,7 @@
   "files": [
     "extensions",
     "!extensions/**/*.test.ts",
+    "!extensions/acp/fixtures/**",
     "lib",
     "themes",
     "README.md",
@@ -60,6 +61,10 @@
     "@earendil-works/pi-tui": "0.86.0",
     "@types/node": "^26.6.2",
     "typebox": "^1.3.7",
+    "typescript": "^6.0.3",
     "vitest": "^5.0.1"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.12.0"
   }
 }

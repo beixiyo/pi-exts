@@ -14,6 +14,7 @@ export class AskUserSelectComponent implements Component, Focusable {
   private readonly checked = new Set<number>()
   private readonly options: readonly string[]
   private readonly multiple: boolean
+  private readonly allowInput: boolean
   private selectedIndex = 0
   private noneSelected = false
   private _focused = false
@@ -24,6 +25,7 @@ export class AskUserSelectComponent implements Component, Focusable {
     const { theme, tui, question, placeholder } = config
     this.options = question.options ?? []
     this.multiple = question.multiple === true
+    this.allowInput = question.allowCustomAnswer !== false || question.options === undefined
     this.input = new Editor(tui, {
       borderColor: (text) => theme.fg('muted', text),
       selectList: {
@@ -36,6 +38,20 @@ export class AskUserSelectComponent implements Component, Focusable {
     }, { paddingX: 1 })
     // 提交由组件负责，避免 Editor 的默认提交清空草稿
     this.input.disableSubmit = true
+    const initial = question.initialAnswer
+    if (typeof initial === 'string') {
+      const index = this.options.indexOf(initial)
+      if (index >= 0) this.selectedIndex = index
+      else if (this.allowInput) this.input.setText(initial)
+    }
+    else if (initial && this.multiple) {
+      for (const option of initial) {
+        const index = this.options.indexOf(option)
+        if (index >= 0) this.checked.add(index)
+      }
+      this.noneSelected = initial.length === 0
+    }
+
     this.input.onChange = () => {
       if (this.input.getText().trim()) this.noneSelected = false
       this.changed()
@@ -45,28 +61,34 @@ export class AskUserSelectComponent implements Component, Focusable {
     this.container.addChild(new Text(theme.fg('accent', theme.bold(question.question)), 1, 0))
     this.container.addChild(new Spacer(1))
     this.container.addChild(this.listContainer)
-    this.container.addChild(
-      new Text(
-        theme.fg(
-          'muted',
-          question.placeholder ?? placeholder ?? (
-            this.multiple ? 'Custom answer (added to checked items)' : this.options.length ? 'Custom answer (empty = use selection)' : 'Your answer'
+    if (this.allowInput) {
+      this.container.addChild(
+        new Text(
+          theme.fg(
+            'muted',
+            question.placeholder ?? placeholder ?? (
+              this.multiple ? 'Custom answer (added to checked items)' : this.options.length ? 'Custom answer (empty = use selection)' : 'Your answer'
+            ),
           ),
+          1,
+          0,
         ),
-        1,
-        0,
-      ),
-    )
-    this.container.addChild(this.input)
+      )
+    }
+    if (this.allowInput) this.container.addChild(this.input)
     this.container.addChild(this.message)
     const { kb } = config
     const hint = (bindings: (readonly KeyId[])[], description: string) => theme.fg('accent', formatKeys(...bindings)) + theme.fg('dim', ` ${description}`)
     const hints = [
       ...(this.optionCount > 0 ? [hint([kb.getKeys('tui.select.up'), kb.getKeys('tui.select.down')], 'select')] : []),
       ...(this.multiple ? [hint([kb.getKeys('tui.input.tab')], 'toggle')] : []),
-      hint([['left'], ['right']], 'cursor'),
-      hint([kb.getKeys('tui.input.newLine')], 'newline'),
-      hint([kb.getKeys('app.clipboard.pasteImage')], 'paste image'),
+      ...(this.allowInput
+        ? [
+          hint([['left'], ['right']], 'cursor'),
+          hint([kb.getKeys('tui.input.newLine')], 'newline'),
+          hint([kb.getKeys('app.clipboard.pasteImage')], 'paste image'),
+        ]
+        : []),
       hint([[...kb.getKeys('tui.select.confirm'), ...kb.getKeys('tui.input.submit')]], 'confirm'),
       hint([kb.getKeys('tui.select.cancel')], 'cancel'),
     ]
@@ -83,7 +105,7 @@ export class AskUserSelectComponent implements Component, Focusable {
   set focused(value: boolean) {
     if (this._focused !== value) this.revision++
     this._focused = value
-    this.input.focused = value
+    this.input.focused = value && this.allowInput
   }
 
   /** 处理单题按键；纯输入题的上下键保留给多行编辑器 */
@@ -92,11 +114,11 @@ export class AskUserSelectComponent implements Component, Focusable {
     // 分块括号粘贴期间不把粘贴内容中的控制字符当成提交或导航
     if (this.pasteInProgress || data.includes('\x1b[200~')) {
       this.pasteInProgress = !data.includes('\x1b[201~')
-      this.input.handleInput(data)
+      if (this.allowInput) this.input.handleInput(data)
       return
     }
     if (kb.matches(data, 'app.clipboard.pasteImage')) {
-      void this.pasteFromClipboard()
+      if (this.allowInput) void this.pasteFromClipboard()
       return
     }
     if (kb.matches(data, 'tui.select.cancel')) {
@@ -104,7 +126,7 @@ export class AskUserSelectComponent implements Component, Focusable {
       return
     }
     if (kb.matches(data, 'tui.input.newLine')) {
-      this.input.handleInput(data)
+      if (this.allowInput) this.input.handleInput(data)
       return
     }
     if (kb.matches(data, 'tui.select.confirm') || kb.matches(data, 'tui.input.submit')) {
@@ -137,7 +159,7 @@ export class AskUserSelectComponent implements Component, Focusable {
       }
       return
     }
-    this.input.handleInput(data)
+    if (this.allowInput) this.input.handleInput(data)
   }
 
   /** 是否正在接收括号粘贴，供上层避免拦截粘贴中的导航序列 */
@@ -166,15 +188,32 @@ export class AskUserSelectComponent implements Component, Focusable {
     if (this.multiple) {
       const selections = [...this.checked].sort((a, b) => a - b).map((index) => this.options[index]!)
       const answer = custom ? [...selections, custom] : selections
-      if (answer.length > 0 || this.noneSelected) this.config.onSubmit(answer)
+      if (answer.length > 0 || this.noneSelected) this.confirm(answer)
       else {
-        this.message.setText(this.config.theme.fg('warning', 'Use Tab to select an answer or None of the above, or type a custom answer.'))
+        this.message.setText(
+          this.config.theme.fg(
+            'warning',
+            this.allowInput
+              ? 'Use Tab to select an answer or None of the above, or type a custom answer.'
+              : 'Use Tab to select an option or None of the above.',
+          ),
+        )
         this.config.tui.requestRender()
       }
       return
     }
     // 保持纯输入题允许空字符串的既有契约
-    this.config.onSubmit(this.options.length === 0 ? value : custom || this.options[this.selectedIndex]!)
+    this.confirm(this.options.length === 0 ? value : custom || this.options[this.selectedIndex]!)
+  }
+
+  private confirm(answer: Answer): void {
+    const error = this.config.question.validate?.(answer)
+    if (error) {
+      this.message.setText(this.config.theme.fg('warning', error))
+      this.config.tui.requestRender()
+      return
+    }
+    this.config.onSubmit(answer)
   }
 
   /** 任何答案变化都使上层的已确认答案失效，避免回退修改后提交旧值 */
@@ -212,6 +251,14 @@ export class AskUserSelectComponent implements Component, Focusable {
 export interface OneQuestion {
   question: string
   options?: string[]
+  /** 有选项时是否允许自定义文本
+   * @default true
+   */
+  allowCustomAnswer?: boolean
+  /** 调用方提供的初始草稿 */
+  initialAnswer?: Answer
+  /** 返回校验提示时不确认当前题 */
+  validate?: (answer: Answer) => string | undefined
   /** 是否多选；启用后自动添加互斥的「不选择」 @default false */
   multiple?: boolean
   /** 自定义输入提示；缺省使用工具配置或模式对应的内置文案 */

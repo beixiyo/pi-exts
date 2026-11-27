@@ -57,7 +57,7 @@ pi -e ./pi-exts               # or try the working tree without saving
 
 ## Install only what you want
 
-This package ships 8 extensions. Pick exactly the ones you want — three ways:
+This package ships 9 extensions. Pick exactly the ones you want — three ways:
 
 **1. Interactive** — after installing, toggle each extension on/off in `pi config`.
 
@@ -96,11 +96,63 @@ This package ships 8 extensions. Pick exactly the ones you want — three ways:
 | `slash-anywhere` | completion | Trigger `/command` and skill completion mid-sentence (`$cmd` auto, `/cmd` + Tab manual) |
 | `symbol-reference` | `#` completion | Reference project symbols with file locations through a replaceable CLI |
 | `md-code-bg` | rendering | Colored background for markdown inline code |
+| `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
 | `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
 
 All configuration lives in `~/.pi/agent/settings.json` and is **entirely optional** — every extension ships with sensible defaults.
 
 ## Extensions
+
+### ACP provider
+
+Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent/settings.json`:
+
+```jsonc
+{
+  "acp": {
+    "agents": {
+      "agy": {
+        "command": "agy",
+        "args": ["acp"],
+        "autoApproveTools": false, // Manual; true or "allow_once" approves each request once; "allow_always" selects Always allow
+        "env": {},                 // Optional: subprocess environment
+        "timeoutMs": 15000,       // Optional: per setup or resume request
+        "hooks": [
+          { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
+        ]
+        // Add "authMethod" if needed; otherwise use the CLI's existing login.
+      },
+      "opencode": { "command": "opencode", "args": ["acp"] }
+    }
+  }
+}
+```
+
+- `/model`: select an advertised model. A `Backend default` entry is shown only when no model catalog is available. The catalog is cached for 24 hours.
+- `/acp-refresh`: refresh the ACP model catalog now.
+- `/resume`: reconnect if supported. `/tree` and `/fork` start a new ACP session without rolling back files.
+
+`PI_ACP_AGENTS` overrides settings per agent; use `null` to disable an agent. If the configured approval option is unavailable, the request is cancelled. The backend determines the scope and persistence of `allow_always`.
+
+**ACP hooks:** `events` matches `update.sessionUpdate`. Scripts run in the session directory and read one JSON line from stdin. A backend might report a completed edit like this:
+
+```json
+{
+  "agentId": "agy",
+  "cwd": "/workspace/demo",
+  "sessionId": "session-42",
+  "update": {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "call-7",
+    "status": "completed",
+    "content": [
+      { "type": "diff", "path": "/workspace/demo/main.ts", "oldText": "before", "newText": "after" }
+    ]
+  }
+}
+```
+
+`agentId` is the settings key; `sessionId` identifies the **ACP backend** session, not the Pi session. `update` is the SDK-validated [ACP `SessionUpdate`](https://agentclientprotocol.com/protocol/v1/prompt-turn). Fields vary by event: `status` and `content` above may be omitted or arrive separately. Correlate them by `toolCallId`. Hooks do not block the backend; don't use them to format files concurrently.
 
 ### ask_user
 

@@ -54,6 +54,17 @@ beforeEach(() => {
 })
 
 describe('single question', () => {
+  it('只选预设项的多选框不显示也不接收自定义答案', () => {
+    const { dialog, done } = single({ question: 'Choose', options: ['Blue'], multiple: true, allowCustomAnswer: false })
+    expect(dialog.render(80).join('\n')).not.toContain('Custom answer')
+    dialog.handleInput('unlisted')
+    dialog.handleInput('\r')
+    expect(done).not.toHaveBeenCalled()
+    dialog.handleInput('\t')
+    dialog.handleInput('\r')
+    expect(done).toHaveBeenCalledExactlyOnceWith(['Blue'])
+  })
+
   it('does not treat an unchecked multi-select Enter as cancellation', () => {
     const { dialog, done, cancel } = single({ question: 'Pick', options: ['One', 'Two'], multiple: true })
     dialog.handleInput('\r')
