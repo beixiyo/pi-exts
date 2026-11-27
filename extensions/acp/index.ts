@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext, ProviderModelConfig } from '@earendil-works/pi-coding-agent'
 import { isViewportTUI, type TUI } from '@earendil-works/pi-tui'
+import { toolIconsEnabled } from '../../lib/tool-icons'
 import { BINDING_ENTRY, findBinding } from './bindings'
 import { discover, modelEntries, readCatalog, writeCatalog } from './catalog'
 import { commandHash, readAgents } from './config'
@@ -21,6 +22,7 @@ export default function(pi: ExtensionAPI) {
   let toolTui: TUI | undefined
   // 归档 renderer 拿不到 TUI；用 widget 的宿主判断是否支持鼠标，未知时不截断
   const toolRenderOptions = {
+    showIcons: toolIconsEnabled(),
     scrollable: () => toolTui !== undefined && isViewportTUI(toolTui),
     terminalRows: () => toolTui?.terminal.rows ?? process.stdout.rows,
   }

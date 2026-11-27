@@ -1,6 +1,7 @@
 import type { SessionUpdate, ToolCallStatus, ToolKind } from '@agentclientprotocol/sdk'
 import { type Theme, ToolExecutionComponent, type ToolRenderResultOptions } from '@earendil-works/pi-coding-agent'
 import { Container, MouseRegion, Text, truncateToWidth, type TUI, type TuiMouseEvent } from '@earendil-works/pi-tui'
+import { type CommandIconKey, commandIconKey, paintToolIcon, toolCommand, toolIcon } from '../../lib/tool-icons'
 
 /** 只显示在 Pi 时间线，不作为对话消息发送给模型 */
 export const ACP_TOOLS_ENTRY = 'pi-acp-tools-v1'
@@ -11,8 +12,10 @@ export const ACP_TOOLS_LIVE_ENTRY = 'pi-acp-tools-live-v1'
 const MAX_CARDS = 40
 const MAX_TOOL_BODY_ROWS = 20
 const TOOL_BODY_HEIGHT_RATIO = 0.6
+const chevron = { open: '', closed: '' }
+
 const kinds: Record<ToolKind, string> = {
-  execute: 'Shell',
+  execute: 'sh',
   read: 'Read',
   edit: 'Edit',
   delete: 'Delete',
@@ -48,10 +51,19 @@ export function createAcpToolView() {
 
     if (label) card.label = label
     if (value.title != null || (!card.title && value.name)) card.title = clean(value.title ?? value.name ?? '', 240)
+
+    if (card.label === 'sh') {
+      const command = typeof value.rawInput === 'string' ? value.rawInput : toolCommand(value.rawInput)
+      const fromTitle = commandIconKey(value.title?.replace(/^\s*(?:\$\s+|run command:\s*)/i, ''))
+      if (command !== undefined) card.commandIcon = commandIconKey(command)
+      else if (fromTitle) card.commandIcon = fromTitle
+    }
+
     if (value.status) card.status = value.status
     if (value.locations !== undefined) card.paths = (value.locations ?? []).slice(0, 3).map(({ path }) => clean(path, 400))
     if (value.content !== undefined) {
       card.output = []
+
       for (const block of value.content ?? []) {
         if (card.output.length >= 3) break
         if (block.type === 'diff') card.output.push(`Diff · ${clean(block.path, 400)}`)
@@ -144,12 +156,14 @@ class ToolGroup extends Container {
   private live = false
   private expandDetails: boolean
   private readonly viewport: ToolViewport
+  private readonly showIcons: boolean
   private readonly cards = new Map<string, ReturnType<typeof createToolCard>>()
 
   constructor(private expanded: boolean, private readonly cwd: string, private readonly theme: Theme, options: ToolRenderOptions) {
     super()
     this.expandDetails = expanded
     this.viewport = new ToolViewport(theme, options)
+    this.showIcons = options.showIcons !== false
   }
 
   syncExpanded(expanded: boolean) {
@@ -176,15 +190,18 @@ class ToolGroup extends Container {
     const failed = data.cards.filter((card) => card.status === 'failed').length
     const active = data.cards.findLast((card) => !terminal(card.status))
     const last = active ?? data.cards.at(-1)
-    const label = last ? `${last.label}${last.title ? ` ${last.title}` : ''}` : ''
+    const label = last ? [cardLabel(last, this.showIcons), last.title].filter(Boolean).join(' ') : ''
+    const icon = this.showIcons && last ? cardIcon(last) : undefined
+    const summary = label ? ` · ${icon ? `${paintToolIcon(theme, icon)} ` : ''}${theme.fg('muted', clean(label, 260))}` : ''
     const activity = live && active ? active.status === 'pending' ? ' · waiting' : ' · running' : ''
-    const title = `${expanded ? '▾' : '▸'} ACP · ${total} ${total === 1 ? 'tool' : 'tools'}${activity}${failed ? ` · ${failed} failed` : ''}`
+    const arrow = expanded ? (this.showIcons ? chevron.open : 'v') : (this.showIcons ? chevron.closed : '>')
+    const title = `${arrow} ACP · ${total} ${total === 1 ? 'tool' : 'tools'}${activity}${failed ? ` · ${failed} failed` : ''}`
 
     this.addChild(
       new MouseRegion({
         render: (width) =>
           width > 0
-            ? [truncateToWidth(` ${theme.fg(failed ? 'error' : 'toolTitle', title)}${label ? theme.fg('muted', ` · ${clean(label, 260)}`) : ''}`, width)]
+            ? [truncateToWidth(` ${theme.fg(failed ? 'error' : 'toolTitle', title)}${summary}`, width)]
             : [],
         invalidate() {},
       }, (event) => {
@@ -205,7 +222,7 @@ class ToolGroup extends Container {
         if (!record || typeof record.title !== 'string' || typeof record.label !== 'string') continue
         let component = this.cards.get(record.id)
         if (!component) {
-          component = createToolCard(record, this.cwd, this.expandDetails)
+          component = createToolCard(record, this.cwd, this.expandDetails, this.showIcons)
           this.cards.set(record.id, component)
         }
         component.update(record, live)
@@ -262,7 +279,8 @@ class ToolViewport {
   }
 }
 
-function createToolCard(initial: ToolCard, cwd: string, expanded: boolean) {
+function createToolCard(initial: ToolCard, cwd: string, expanded: boolean, showIcons: boolean) {
+  let icon: ReturnType<typeof toolIcon>
   let call = ''
   let title = ''
   let state = ''
@@ -274,7 +292,13 @@ function createToolCard(initial: ToolCard, cwd: string, expanded: boolean) {
     { showImages: false },
     {
       renderCall: (_args: unknown, theme: Theme) =>
-        new Text(`${theme.fg('toolTitle', theme.bold(call))} ${theme.fg('muted', `· ${state}`)}${title ? `  ${title}` : ''}`, 0, 0),
+        new Text(
+          `${icon ? `${paintToolIcon(theme, icon)} ` : ''}${theme.fg('toolTitle', theme.bold(call || title))} ${theme.fg('muted', `· ${state}`)}${
+            call && title ? `  ${title}` : ''
+          }`,
+          0,
+          0,
+        ),
       renderResult: (_result: unknown, options: ToolRenderResultOptions, theme: Theme) =>
         new Text(options.expanded ? theme.fg('toolOutput', output) : '', 0, 0),
     },
@@ -286,7 +310,8 @@ function createToolCard(initial: ToolCard, cwd: string, expanded: boolean) {
 
   function update(record: ToolCard, live: boolean) {
     title = clean(record.title, 240)
-    call = clean(record.label, 24)
+    call = clean(cardLabel(record, showIcons), 24)
+    icon = showIcons ? cardIcon(record) : undefined
     state = record.status === 'completed' ? 'Done' : record.status === 'failed'
       ? 'Failed'
       : !live
@@ -297,6 +322,19 @@ function createToolCard(initial: ToolCard, cwd: string, expanded: boolean) {
     output = [...record.paths, ...record.output].filter((line) => typeof line === 'string').map((line) => clean(line, 1500, true)).join('\n')
     card.updateResult({ content: [], isError: record.status === 'failed' }, !terminal(record.status))
   }
+}
+
+function cardLabel(record: ToolCard, showIcons = false): string {
+  const label = record.label === 'Shell' ? 'sh' : record.label
+  return showIcons && label === 'sh' && record.title && cardCommand(record) ? '' : label
+}
+
+function cardCommand(record: ToolCard) {
+  if (record.label === 'sh' || record.label === 'Shell') return record.commandIcon ?? commandIconKey(record.title)
+}
+
+function cardIcon(record: ToolCard) {
+  return toolIcon(cardLabel(record), record.paths?.[0], cardCommand(record))
 }
 
 function terminal(status?: ToolCallStatus) {
@@ -319,12 +357,14 @@ interface ToolRenderOptions {
   terminalRows?: () => number | undefined
   scrollable?: () => boolean
   toolsExpanded?: () => boolean
+  showIcons?: boolean
 }
 
 interface ToolCard {
   id: string
   title: string
   label: string
+  commandIcon?: CommandIconKey
   status?: ToolCallStatus
   paths: string[]
   output: string[]

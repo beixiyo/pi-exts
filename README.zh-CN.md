@@ -57,7 +57,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ## 只启用部分扩展
 
-本包含 9 个扩展，三种方式精确控制启用哪些：
+本包含 10 个扩展，三种方式精确控制启用哪些：
 
 **1. 交互式** —— 安装后在 `pi config` 里逐个开关
 
@@ -97,6 +97,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 | `symbol-reference` | `#` 补全 | 输入项目符号名，插入带文件位置的引用；CLI 可替换 |
 | `md-code-bg` | 渲染 | markdown 行内代码背景色 |
 | `acp` | `acp/*` 模型 | 在 Pi 中驱动 ACP v1 stdio agent，支持流式输出、权限审批和会话恢复 |
+| `tool-icons` | 渲染 | 为 Pi 原生工具和 MCP 工具加 Nerd Font 图标 |
 
 所有配置都从 `~/.pi/agent/settings.json` 读取，**全部可省略**——每个扩展都有合理默认值
 

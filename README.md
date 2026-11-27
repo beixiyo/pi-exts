@@ -57,7 +57,7 @@ pi -e ./pi-exts               # or try the working tree without saving
 
 ## Install only what you want
 
-This package ships 9 extensions. Pick exactly the ones you want — three ways:
+This package ships 10 extensions. Pick exactly the ones you want — three ways:
 
 **1. Interactive** — after installing, toggle each extension on/off in `pi config`.
 
@@ -97,6 +97,7 @@ This package ships 9 extensions. Pick exactly the ones you want — three ways:
 | `symbol-reference` | `#` completion | Reference project symbols with file locations through a replaceable CLI |
 | `md-code-bg` | rendering | Colored background for markdown inline code |
 | `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
+| `tool-icons` | rendering | Nerd Font icons for Pi tool calls and MCP tools with Pi\'s renderer API |
 | `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
 
 All configuration lives in `~/.pi/agent/settings.json` and is **entirely optional** — every extension ships with sensible defaults.
