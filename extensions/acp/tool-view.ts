@@ -243,7 +243,7 @@ class ToolViewport {
 
   constructor(private readonly theme: Theme, private readonly options: ToolRenderOptions) {}
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const rows = this.options.terminalRows ? this.options.terminalRows() : process.stdout.rows
     this.height = this.options.scrollable?.() === false ? Infinity : rows && rows > 0
       ? Math.max(1, Math.min(MAX_TOOL_BODY_ROWS, Math.floor(rows * TOOL_BODY_HEIGHT_RATIO) - 2))

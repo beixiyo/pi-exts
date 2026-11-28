@@ -18,8 +18,10 @@ export interface QuotaSegmentBase {
 
 /** 单个 footer 配额段（聚合层补上 provider 后的最终形态） */
 export interface QuotaSegment extends QuotaSegmentBase {
-  /** 段归属的 pi provider id（如 'zai'/'openai'），statusline 按当前模型过滤 */
+  /** 段归属的 pi provider id（如 'zai'/'openai'/'acp'），statusline 按当前模型过滤 */
   provider: string
+  /** 可选的模型绑定（如 ACP 多模型池按当前 model.id 区分，避免切换间隙显示旧模型池配额） */
+  modelId?: string
 }
 
 /** 凭证解析结果：key 为 API key 或 OAuth access token */

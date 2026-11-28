@@ -16,10 +16,10 @@ vi.mock('./config', () => ({
   debug: () => {},
 }))
 
-import type { QuotaSegment } from '../../lib/quota'
-import { contextText, createRightTexts, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText } from './segments'
-import { CONFIG } from './config'
 import type { ReadonlyFooterDataProvider } from '@earendil-works/pi-coding-agent'
+import type { QuotaSegment } from '../../lib/quota'
+import { CONFIG } from './config'
+import { contextText, createRightTexts, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText } from './segments'
 
 const QUOTA: QuotaSegment[] = [
   { provider: 'zai', text: '5h 12% used', pct: 12 },
@@ -97,6 +97,45 @@ describe('quota 段 provider 过滤', () => {
     const parts = createRightTexts(makeCtx('openai-codex'), () => stale)('quota')
     expect(parts).toEqual([])
   })
+
+  it('带 modelId 的 ACP 配额段只匹配当前模型，切换到同 provider 其他模型时过滤旧池配额', () => {
+    const acpQuota: QuotaSegment[] = [
+      { provider: 'acp', modelId: 'agy/gemini-4-neon-high', text: '5h 2% used', pct: 2 },
+      { provider: 'acp', modelId: 'agy/gemini-4-neon-high', text: 'wk 47% used', pct: 47 },
+      { provider: 'acp', modelId: 'agy/gemini-4-neon-high', text: 'wk reset 5d4h', pct: null },
+    ]
+    const makeModelCtx = (id: string): ExtensionContext =>
+      ({ model: { provider: 'acp', id, name: id }, getContextUsage: () => undefined }) as unknown as ExtensionContext
+    expect(createRightTexts(makeModelCtx('agy/gemini-4-neon-high'), () => acpQuota)('quota').map((p) => p.text)).toEqual([
+      '5h 2% used',
+      'wk 47% used',
+      'wk reset 5d4h',
+    ])
+    expect(createRightTexts(makeModelCtx('agy/claude-opus-5-5-high'), () => acpQuota)('quota')).toEqual([])
+    expect(createRightTexts(makeModelCtx('claude/opus'), () => acpQuota)('quota')).toEqual([])
+  })
+})
+
+describe('ACP 实时上下文覆盖', () => {
+  const fallback = { tokens: 120, contextWindow: 128_000, percent: 0.09 }
+  const acpUsage = { agentId: 'agy', tokens: 17_997, contextWindow: 1_048_576, percent: (17_997 / 1_048_576) * 100 }
+  const makeContextCtx = (provider: string, id: string): ExtensionContext =>
+    ({
+      model: { provider, id, name: id },
+      getContextUsage: () => fallback,
+    }) as unknown as ExtensionContext
+
+  it('当前模型为匹配的 ACP agent 时优先使用 usage_update', () => {
+    const parts = createRightTexts(makeContextCtx('acp', 'agy/gemini-4-neon-medium'), () => [], () => acpUsage)('context')
+    expect(parts).toEqual([{ text: 'ctx 2% 18K', pct: acpUsage.percent }])
+  })
+
+  it('切换到其他 ACP agent 或非 ACP provider 时回退到 ctx.getContextUsage()', () => {
+    const otherAgent = createRightTexts(makeContextCtx('acp', 'claude/opus'), () => [], () => acpUsage)('context')
+    const nonAcp = createRightTexts(makeContextCtx('openai-codex', 'agy/foo'), () => [], () => acpUsage)('context')
+    expect(otherAgent).toEqual([{ text: 'ctx 0% 120', pct: fallback.percent }])
+    expect(nonAcp).toEqual([{ text: 'ctx 0% 120', pct: fallback.percent }])
+  })
 })
 
 describe('扩展状态独立行', () => {
@@ -123,8 +162,8 @@ describe('扩展状态独立行', () => {
     try {
       const texts = createStatusTexts(footerData({
         'background-tasks': '\x1b[48;2;183;223;255m bg 1 running \x1b[0m',
-        'mcp': 'mcp ok',
-        'empty': ' \x1b[0m ',
+        mcp: 'mcp ok',
+        empty: ' \x1b[0m ',
       }))()
       expect(texts).toEqual(['bg 1 running'])
     }

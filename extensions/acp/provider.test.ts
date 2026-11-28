@@ -46,10 +46,12 @@ function setup(overrides: Partial<AgentConfig> = {}, flags: Record<string, strin
     timestamp: Date.now(),
     usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
   })
-  const select = vi.fn(async (_title: string, _labels: string[], _options?: { signal?: AbortSignal }): Promise<string | undefined> => undefined)
+  const select = vi.fn(
+    async (_title: string, _labels: string[], _options?: { signal?: AbortSignal; blockedKind?: string }): Promise<string | undefined> => undefined,
+  )
   let dialog: AskUserQuestionnaire
   type Factory = (tui: TUI, theme: Theme, kb: KeybindingsManager, done: (value: QuestionnaireResult) => void) => AskUserQuestionnaire
-  const custom = vi.fn((factory: Factory) =>
+  const custom = vi.fn((factory: Factory, _options?: { blocked?: { kind: string; message: string } }) =>
     new Promise<QuestionnaireResult>((resolve) => {
       const tui = { requestRender() {}, terminal: { rows: 40 } } as unknown as TUI
       const theme = { fg: (_color: string, value: string) => value, bold: (value: string) => value } as Theme
@@ -101,6 +103,31 @@ function prompt(provider: ReturnType<typeof createProvider>, text: string, optio
 }
 
 describe('ACP stdio', () => {
+  it('将 usage_update 与 PromptResponse.usage 回填到 AssistantMessage 和模型窗口', async () => {
+    const f = setup()
+    const targetModel = { ...model, contextWindow: 128000 }
+    const result = await f.create().stream(
+      targetModel,
+      normalizeContext({ messages: [{ role: 'user', timestamp: Date.now(), content: 'usage' }] }),
+    ).result()
+    expect(result.stopReason).toBe('stop')
+    expect(targetModel.contextWindow).toBe(1048576)
+    expect(result.usage).toEqual({
+      input: 17971,
+      output: 26,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 17997,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.12 },
+    })
+    expect(f.event.mock.calls.map(([data]) => data.update)).toContainEqual({
+      sessionUpdate: 'usage_update',
+      used: 17997,
+      size: 1048576,
+      cost: { amount: 0.12, currency: 'USD' },
+    })
+  })
+
   it('握手发现分组选项，离线读取缓存，并把模型、思考级别、图片和路径传给后端', async () => {
     const f = setup()
     vi.stubEnv('PI_CODING_AGENT_DIR', f.cwd)
@@ -278,6 +305,7 @@ describe('ACP stdio', () => {
     Object.assign(f.ctx, { mode: 'tui', hasUI: true })
     expect((await prompt(f.create(), 'elicit-peer-cancel').result()).stopReason).toBe('stop')
     expect(f.custom).toHaveBeenCalledOnce()
+    expect(f.custom.mock.calls[0]?.[1]).toEqual({ blocked: { kind: 'question', message: expect.stringContaining('fake ·') } })
     expect(f.select).not.toHaveBeenCalled()
     expect(f.log('elicitation')).toEqual([{ action: 'cancel' }])
   })
@@ -354,6 +382,7 @@ describe('ACP stdio', () => {
     finish('2. Allow this time')
     expect((await current.result()).stopReason).toBe('aborted')
     expect(f.select.mock.calls[0]?.[2]?.signal?.aborted).toBe(true)
+    expect(f.select.mock.calls[0]?.[2]?.blockedKind).toBe('permission')
     expect(f.log('approval')).toEqual([{ outcome: { outcome: 'cancelled' } }])
   })
 

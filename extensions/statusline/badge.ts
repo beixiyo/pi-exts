@@ -16,15 +16,16 @@ export class SessionBadgeEditor implements EditorComponent {
     private readonly cfg: StatuslineConfig = CONFIG,
   ) {}
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     const lines = this.inner.render(width)
     const name = this.getName()
     if (!name || lines.length === 0) return lines
     const label = badgeLabel(name, this.cfg, this.cfg.badge.maxWidth ?? width)
     const labelWidth = visibleWidth(label)
     if (labelWidth > width) return lines
-    lines[0] = truncateToWidth(lines[0]!, width - labelWidth, '') + label
-    return lines
+    const out = [...lines]
+    out[0] = truncateToWidth(out[0]!, width - labelWidth, '') + label
+    return out
   }
 
   invalidate(): void {

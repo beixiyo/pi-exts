@@ -28,7 +28,7 @@ export function thinkingMap(option?: SessionConfigOption) {
       level,
       choices(option).find((value) => aliases.includes(value.value.toLowerCase()))?.value ?? null,
     ]),
-  ) as ProviderModelConfig['thinkingLevelMap']
+  ) as Extract<ProviderModelConfig, { reasoning: boolean }>['thinkingLevelMap']
 }
 
 /** 兼容 ACP 的分组选项 */
@@ -137,7 +137,7 @@ export function modelEntries(agent: AgentConfig, catalog?: Catalog): ProviderMod
   const thinkingLevelMap = thinkingMap(catalog?.thought)
   const discovered = [...new Map(
     catalog?.models.filter(
-      (model) => model.id.trim()
+      (model) => model.id.trim(),
     ).map((model) => [model.id, model]) ?? [],
   ).values()]
     .map((model) => ({ id: `${agent.id}/${model.id}`, name: `${agent.id} · ${model.name}` }))

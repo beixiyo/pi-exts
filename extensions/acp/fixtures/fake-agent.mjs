@@ -131,6 +131,13 @@ const handlers = conn => ({
     const previous = readFileSync(sessionFile(sessionId), 'utf8')
     writeFileSync(sessionFile(sessionId), input)
     await update({ sessionUpdate: 'agent_message_chunk', content: text(`reply:${input}:${previous}`) })
+    if (input === 'usage') {
+      await update({ sessionUpdate: 'usage_update', used: 17997, size: 1048576, cost: { amount: 0.12, currency: 'USD' } })
+      return {
+        stopReason: 'end_turn',
+        usage: { inputTokens: 17971, outputTokens: 26, cachedReadTokens: 0, cachedWriteTokens: 0, totalTokens: 17997 },
+      }
+    }
     return { stopReason: 'end_turn' }
   },
   cancel(params) {

@@ -1,5 +1,5 @@
 /** 真实组件及工具接线回归：折行、显式空选、回退修改、取消/中止与异步粘贴 */
-import type { ExtensionContext, Theme } from '@earendil-works/pi-coding-agent'
+import type { ExtensionToolContext, Theme } from '@earendil-works/pi-coding-agent'
 import type { TUI } from '@earendil-works/pi-tui'
 import { CURSOR_MARKER, KeybindingsManager, setKeybindings, TUI_KEYBINDINGS, visibleWidth } from '@earendil-works/pi-tui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -239,10 +239,12 @@ describe('question navigation and lifecycle', () => {
 describe('tool integration', () => {
   it('returns an explicit None answer through the real custom UI callback', async () => {
     const custom = vi.fn((_factory: unknown) => {})
-    const ctx = { hasUI: true, mode: 'tui', ui: { custom } } as unknown as ExtensionContext
+    const ctx = { hasUI: true, mode: 'tui', ui: { custom } } as unknown as ExtensionToolContext
+    let capturedOptions: unknown
     // 使用真实 ui.custom 工厂，只模拟宿主负责的挂载、输入和完成回调
-    ctx.ui.custom = async (factory) =>
+    ctx.ui.custom = async (factory, options) =>
       new Promise((resolve) => {
+        capturedOptions = options
         const component = factory(host(), theme, kb as Parameters<typeof factory>[2], resolve) as AskUserQuestionnaire
         component.focused = true
         component.handleInput(down)
@@ -252,18 +254,19 @@ describe('tool integration', () => {
     const result = await askUserTool.execute(
       'test',
       {
-        questions: [{ question: 'Pick', options: ['One'], multiple: true }],
+        questions: [{ question: 'Pick\nmore detail', options: ['One'], multiple: true }],
       },
       undefined,
       undefined,
       ctx,
     )
-    expect(result.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Pick\nA1: (none selected)' }])
+    expect(capturedOptions).toEqual({ blocked: { kind: 'question', message: 'Pick' } })
+    expect(result.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Pick\nmore detail\nA1: (none selected)' }])
   })
 
   it('refuses RPC even when hasUI is true', async () => {
     const custom = vi.fn()
-    const ctx = { hasUI: true, mode: 'rpc', ui: { custom } } as unknown as ExtensionContext
+    const ctx = { hasUI: true, mode: 'rpc', ui: { custom } } as unknown as ExtensionToolContext
     const result = await askUserTool.execute('test', { questions: [{ question: 'Pick' }] }, undefined, undefined, ctx)
     expect(result).toMatchObject({ isError: true })
     expect(custom).not.toHaveBeenCalled()

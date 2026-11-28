@@ -1,13 +1,13 @@
-import type { ExtensionAPI, ToolDefinition } from '@earendil-works/pi-coding-agent'
+import type { ExtensionAPI, ToolRenderers } from '@earendil-works/pi-coding-agent'
 import { type Component, Text, type TuiMouseEvent, visibleWidth } from '@earendil-works/pi-tui'
 import { commandIconKey, paintToolIcon, toolCommand, toolIcon, toolIconsEnabled, toolPath } from '../../lib/tool-icons'
 
-/** 只装饰原生工具标题；旧版 Pi 没有只读渲染入口时不接管工具 */
+/** 只装饰原生工具标题，不接管工具执行逻辑 */
 export default function(pi: ExtensionAPI) {
-  if (toolIconsEnabled()) (pi as RendererAPI).registerToolRenderer?.(iconRenderer)
+  if (toolIconsEnabled()) pi.registerToolRenderer(iconRenderer)
 }
 
-function iconRenderer(name: string, next: () => Renderers | undefined): Renderers | undefined {
+function iconRenderer(name: string, next: () => ToolRenderers | undefined): ToolRenderers | undefined {
   const original = next()
   if (!toolIcon(name) || original?.renderShell === 'self') return original
   return {
@@ -37,7 +37,7 @@ class IconHeader implements Component {
     this.indent = visibleWidth(prefix)
   }
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     // 原生 bash 的 `$` 比 `sh` 少一列，预留后再替换，避免窄屏越界
     const bodyWidth = width - this.indent - Number(this.shell)
     if (bodyWidth <= 0) return this.content.render(width)
@@ -59,6 +59,3 @@ class IconHeader implements Component {
     this.content.invalidate()
   }
 }
-
-type Renderers = Pick<ToolDefinition, 'renderShell' | 'renderCall' | 'renderResult'>
-type RendererAPI = ExtensionAPI & { registerToolRenderer?: (resolver: typeof iconRenderer) => void }

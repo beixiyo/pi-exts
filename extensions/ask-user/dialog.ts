@@ -168,7 +168,7 @@ export class AskUserSelectComponent implements Component, Focusable {
   }
 
   /** 渲染时由 Editor 根据终端列宽自动折行并保持光标可见 */
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     return this.container.render(width)
   }
 

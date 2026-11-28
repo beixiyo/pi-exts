@@ -69,16 +69,19 @@ export const askUserTool: ToolDefinition<typeof parameters> = {
       return { content: [{ type: 'text', text: 'Provide at least one question.' }], isError: true, details: undefined }
     }
 
-    const result = await ctx.ui.custom<QuestionnaireResult>((tui, theme, kb, done) =>
-      new AskUserQuestionnaire({
-        tui,
-        theme,
-        kb,
-        done,
-        questions: params.questions,
-        placeholder: defaultPlaceholder(),
-        signal,
-      })
+    const firstQuestion = params.questions[0]!.question.split(/\r?\n/, 1)[0]?.trim() || 'Answer questions'
+    const result = await ctx.ui.custom<QuestionnaireResult>(
+      (tui, theme, kb, done) =>
+        new AskUserQuestionnaire({
+          tui,
+          theme,
+          kb,
+          done,
+          questions: params.questions,
+          placeholder: defaultPlaceholder(),
+          signal,
+        }),
+      { blocked: { kind: 'question', message: firstQuestion } },
     )
     const collected = formatAnswers(result.answers)
     if (result.status !== 'completed') {

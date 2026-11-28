@@ -38,16 +38,18 @@ export async function elicit(
     const questions = fields.map(({ key, field, choices }) => makeQuestion(key, field, choices))
     const optional = new Set(fields.flatMap(({ key }, i) => required.has(key) ? [] : [i]))
     const result = await abortable(() =>
-      ctx.ui.custom<QuestionnaireResult>((tui, theme, kb, done) =>
-        new AskUserQuestionnaire({
-          tui,
-          theme,
-          kb,
-          done,
-          signal,
-          questions: questions.map((item) => item.question),
-          review: { heading: title, optional, labels: fields.map(({ key, field }) => fieldLabel(key, field)) },
-        })
+      ctx.ui.custom<QuestionnaireResult>(
+        (tui, theme, kb, done) =>
+          new AskUserQuestionnaire({
+            tui,
+            theme,
+            kb,
+            done,
+            signal,
+            questions: questions.map((item) => item.question),
+            review: { heading: title, optional, labels: fields.map(({ key, field }) => fieldLabel(key, field)) },
+          }),
+        { blocked: { kind: 'question', message: title } },
       ), signal)
 
     if (signal.aborted) return elicitationCancelled

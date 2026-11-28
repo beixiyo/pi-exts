@@ -12,6 +12,14 @@ export interface RightSegmentPart {
   pct: number | null
 }
 
+/** ACP 后端实时上报的上下文用量（由 acp:session-update 的 usage_update 提供） */
+export interface AcpContextUsage {
+  agentId: string
+  tokens: number
+  contextWindow: number
+  percent: number
+}
+
 /** tokens 人类可读化：≥1M 用 M（≤10M 保留 1 位小数），≥1K 用整数 K，否则原值（已用/总量共用） */
 export function formatTokens(tokens: number): string {
   if (tokens >= 1_000_000) {
@@ -85,28 +93,37 @@ export function sanitizeStatusText(text: string): string {
 /** 构造扩展状态独立行取文本函数：hiddenStatusKeys 过滤 + 清洗，
  * 无可显示状态时返回空数组（footer 不占行） */
 export function createStatusTexts(footerData: ReadonlyFooterDataProvider): () => string[] {
-  return () => [...footerData.getExtensionStatuses()]
-    .filter(([key]) => !CONFIG.hiddenStatusKeys.includes(key))
-    .map(([, status]) => sanitizeStatusText(status))
-    .filter((text) => text.length > 0)
+  return () =>
+    [...footerData.getExtensionStatuses()]
+      .filter(([key]) => !CONFIG.hiddenStatusKeys.includes(key))
+      .map(([, status]) => sanitizeStatusText(status))
+      .filter((text) => text.length > 0)
 }
 
 /** 构造右侧段取文本与用量百分比函数（可一扩多），无数据返回空数组
- * quota 通过 getter 读取：配额刷新会整体替换数组，闭包需看到最新引用 */
-export function createRightTexts(ctx: ExtensionContext, getQuota: () => QuotaSegment[]): (type: RightSegmentType) => RightSegmentPart[] {
+ * quota 与 acpContextUsage 通过 getter 读取：刷新会整体替换引用，闭包需看到最新值 */
+export function createRightTexts(
+  ctx: ExtensionContext,
+  getQuota: () => QuotaSegment[],
+  getAcpContextUsage?: () => AcpContextUsage | undefined,
+): (type: RightSegmentType) => RightSegmentPart[] {
   return (type) => {
     switch (type) {
       case 'context': {
-        const usage = ctx.getContextUsage()
+        const acp = ctx.model?.provider === 'acp' ? getAcpContextUsage?.() : undefined
+        const matchedAcp = acp && (ctx.model?.id === acp.agentId || ctx.model?.id.startsWith(`${acp.agentId}/`)) ? acp : undefined
+        const usage = matchedAcp ?? ctx.getContextUsage()
         if (!usage) return []
         return [{ text: contextText(CONFIG.contextStyle, usage, CONFIG.labels), pct: usage.percent ?? null }]
       }
+
       case 'quota': {
-        // 只显示当前模型 provider 的段；model 未就绪/切换间隙不显示旧厂商段
+        // 只显示当前模型 provider（及可选 modelId）的段；model 未就绪/切换间隙不显示旧厂商或旧模型池段
         const provider = ctx.model?.provider
+        const modelId = ctx.model?.id
         return provider
           ? getQuota()
-            .filter((seg) => seg.provider === provider)
+            .filter((seg) => seg.provider === provider && (seg.modelId === undefined || seg.modelId === modelId))
             .map((seg) => ({ text: localizeQuotaText(seg.text, CONFIG.labels.used), pct: seg.pct }))
           : []
       }

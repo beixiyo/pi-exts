@@ -21,37 +21,63 @@ import { fetchQuotas, type QuotaSegment } from '../../lib/quota'
 import { SessionBadgeEditor } from './badge'
 import { CONFIG } from './config'
 import { createRender } from './render'
-import { createLeftTexts, createRightTexts, createStatusTexts } from './segments'
+import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusTexts } from './segments'
+
+function parseAcpUsageUpdate(payload: unknown): AcpContextUsage | undefined {
+  if (!payload || typeof payload !== 'object') return undefined
+
+  const { agentId, update } = payload as { agentId?: unknown; update?: unknown }
+  if (typeof agentId !== 'string' || !update || typeof update !== 'object') return undefined
+
+  const { sessionUpdate, used, size } = update as { sessionUpdate?: unknown; used?: unknown; size?: unknown }
+  if (
+    sessionUpdate !== 'usage_update'
+    || typeof used !== 'number' || !Number.isFinite(used) || used < 0
+    || typeof size !== 'number' || !Number.isFinite(size) || size <= 0
+  ) return undefined
+
+  return { agentId, tokens: used, contextWindow: size, percent: (used / size) * 100 }
+}
 
 export default function(pi: ExtensionAPI) {
   let quota: QuotaSegment[] = []
+  let acpContextUsage: AcpContextUsage | undefined
   let requestRender: (() => void) | undefined
   let lastFetch = 0
   let fetching = false
-  /** 当前会话上下文（session_start 后可用），refreshQuota 读它的 model.provider */
+  let fetchSeq = 0
+  /** 当前会话上下文（session_start 后可用），refreshQuota 读它的 model.provider / model.id */
   let currentCtx: ExtensionContext | undefined
 
   async function refreshQuota(force = false): Promise<void> {
-    if (fetching || (!force && Date.now() - lastFetch < CONFIG.quotaRefreshMs)) return
-    const provider = currentCtx?.model?.provider
-    if (!provider) return
+    if (!force && (fetching || Date.now() - lastFetch < CONFIG.quotaRefreshMs)) return
+    const model = currentCtx?.model
+    if (!model?.provider) return
+    const seq = ++fetchSeq
+
     fetching = true
     lastFetch = Date.now()
+
     try {
-      quota = await fetchQuotas(provider)
+      const next = await fetchQuotas(model.provider, model.id)
+      // 仅写回最新一次请求，防止切模型时慢响应覆盖新模型配额
+      if (seq === fetchSeq) quota = next
     }
     catch {
       // 静默：保留上次结果，下一轮再试
     }
     finally {
-      fetching = false
-      requestRender?.()
+      if (seq === fetchSeq) {
+        fetching = false
+        requestRender?.()
+      }
     }
   }
 
   pi.on('session_start', async (_event, ctx) => {
     if (ctx.mode !== 'tui') return
     currentCtx = ctx
+    acpContextUsage = undefined
     void refreshQuota()
 
     // 输入框徽标：延迟一拍包装。局部扩展先于 package（pi-vim 等）初始化，
@@ -71,7 +97,7 @@ export default function(pi: ExtensionAPI) {
       const dispose = footerData.onBranchChange(() => tui.requestRender())
 
       const leftTexts = createLeftTexts(ctx, footerData)
-      const rightTexts = createRightTexts(ctx, () => quota)
+      const rightTexts = createRightTexts(ctx, () => quota, () => acpContextUsage)
       const statusTexts = createStatusTexts(footerData)
       const render = createRender(theme, leftTexts, rightTexts, statusTexts)
 
@@ -79,13 +105,30 @@ export default function(pi: ExtensionAPI) {
     })
   })
 
+  // ACP 后端实时上下文用量：轮中即可刷新，避免等 turn_end 或退化为 Pi 侧字符估算
+  pi.events.on('acp:session-update', (payload) => {
+    const usage = parseAcpUsageUpdate(payload)
+    if (!usage) return
+    acpContextUsage = usage
+    requestRender?.()
+  })
+
   // 每轮结束后配额已变化，刷新一次（内部节流）
   pi.on('turn_end', () => {
     void refreshQuota()
   })
 
-  // 切换模型：改拉新 provider 的配额（绕过节流）；渲染层过滤保证间隙不显示旧厂商段
+  // 切换模型：改拉新 provider/model 的配额（绕过节流）；渲染层过滤保证间隙不显示旧厂商或旧模型池段
   pi.on('model_select', () => {
+    acpContextUsage = undefined
+    requestRender?.()
     void refreshQuota(true)
+  })
+
+  // 分支切换会重置 ACP 后端会话，清除旧会话的上下文缓存
+  pi.on('session_tree', (event) => {
+    if (event.oldLeafId === event.newLeafId) return
+    acpContextUsage = undefined
+    requestRender?.()
   })
 }

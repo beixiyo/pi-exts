@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createDebug } from '../debug'
 import { getAgentDir } from '../settings'
+import { fetchAgyQuota } from './agy'
 import { codexAdapter } from './codex'
 import { deepseekAdapter } from './deepseek'
 import { openaiAdapter } from './openai'
@@ -61,9 +62,22 @@ function resolveCredential(adapter: ProviderAdapter, providers: Record<string, u
 }
 
 /** 拉取配额段；provider 给定时只拉服务该 pi provider 的 adapter
- * （如 'openai-codex'），缺省拉全部有凭证厂商（供调试/脚本使用）
- * 单厂超时 5s、失败静默（QUOTA_DEBUG=1 时记日志），返回扁平段列表 */
-export async function fetchQuotas(provider?: string): Promise<QuotaSegment[]> {
+ * （如 'openai-codex' / 'acp'），缺省拉全部有凭证厂商（供调试/脚本使用）
+ * 单厂超时 5s（CLI 配额 6s）、失败静默（QUOTA_DEBUG=1 时记日志），返回扁平段列表 */
+export async function fetchQuotas(provider?: string, modelId?: string): Promise<QuotaSegment[]> {
+  if (provider === 'acp') {
+    if (!modelId) return []
+    try {
+      const segs = await fetchAgyQuota(modelId, AbortSignal.timeout(6_000))
+      debug(`acp[${modelId}]: ok ${String(segs.length)} segments`)
+      return segs.map((seg) => ({ ...seg, provider: 'acp', modelId }))
+    }
+    catch (error) {
+      debug(`acp[${modelId}]: failed:`, error instanceof Error ? error.message : String(error))
+      return []
+    }
+  }
+
   const adapters = provider !== undefined ? ADAPTERS.filter((a) => a.providers.includes(provider)) : ADAPTERS
   const providers = readAuthProviders()
   const jobs = adapters

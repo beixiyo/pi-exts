@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.1 - 2026-11-28
+
+### 新增
+
+- **ACP `agy` 订阅额度与周重置**：新增 `lib/quota/agy.ts`，通过 `agy --print /usage --output-format json` 在 statusline 展示 `5h`、`wk` 用量等信息
+
+### 变更
+
+- **终端阻塞状态（OSC 7501）**：ACP 权限审批补充 `blockedKind: 'permission'`，`ask_user` 与 ACP 表单问答补充 `blocked: { kind: 'question', message }`
+- **statusline 配额按模型隔离**：`fetchQuotas(provider?, modelId?)` 与 `QuotaSegment.modelId` 支持按模型过滤
+
+### 修复
+
+- **ACP 工具快照工作目录**：旧版无锚点快照渲染器改用 `ctx?.cwd`（缺省回退 `process.cwd()`）
+
 ## 0.7.0 - 2026-11-27
 
 ### 新增

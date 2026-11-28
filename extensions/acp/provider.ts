@@ -11,7 +11,7 @@ import { commandHash } from './config'
 import type { Transport } from './connection'
 import { abortable, authenticate, describeError, launch } from './connection'
 import { elicit, elicitationCancelled } from './elicitation'
-import { collectUserInput, createTurnOutput, permission, type UserInput, userPrompt } from './turn'
+import { applyPromptUsage, collectUserInput, createTurnOutput, permission, type UserInput, userPrompt } from './turn'
 
 const CANCEL_TIMEOUT_MS = 1500
 const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
@@ -156,7 +156,9 @@ export function createProvider(agents: AgentConfig[], host: Host) {
       usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
     }
 
-    const output = createTurnOutput(stream, partial)
+    const output = createTurnOutput(stream, partial, (size) => {
+      model.contextWindow = size
+    })
     const scopeSignal = scope.signal
     const signal = AbortSignal.any(options?.signal ? [scopeSignal, options.signal] : [scopeSignal])
     const turnEnd = new AbortController()
@@ -259,6 +261,7 @@ export function createProvider(agents: AgentConfig[], host: Host) {
         }
 
         output.flush()
+        applyPromptUsage(partial.usage, 'usage' in result ? result.usage : undefined)
         // ACP 后端已结束本轮。Pi 的 length 会触发压缩和重试，不能用于远端会话
         if (result.stopReason !== 'end_turn') host.warn(ctx, `ACP agent ended the turn: ${result.stopReason}.`)
         partial.stopReason = 'stop'

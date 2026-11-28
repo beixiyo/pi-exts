@@ -50,7 +50,7 @@ export default function(pi: ExtensionAPI) {
   pi.registerEntryRenderer<ToolSnapshot>(ACP_TOOLS_ENTRY, (entry, { expanded }, theme) => {
     // 有锚点的快照由原位置渲染；旧快照和非交互快照仍独立显示
     if (entry.data?.anchor) return
-    return renderToolSnapshot(entry.data, expanded, process.cwd(), theme, toolRenderOptions)
+    return renderToolSnapshot(entry.data, expanded, ctx?.cwd ?? process.cwd(), theme, toolRenderOptions)
   })
 
   pi.registerEntryRenderer<string>(ACP_TOOLS_LIVE_ENTRY, (entry, { expanded }, theme) => {

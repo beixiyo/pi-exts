@@ -53,7 +53,10 @@ export async function permission(
     if (optionId === undefined && ctx?.hasUI && ctx.mode === 'tui' && request.options.length) {
       const labels = request.options.map((option, i) => `${i + 1}. ${option.name}`)
       try {
-        const selected = await abortable(() => ctx.ui.select(request.toolCall.title ?? 'ACP tool permission', labels, { signal }), signal)
+        const selected = await abortable(
+          () => ctx.ui.select(request.toolCall.title ?? 'ACP tool permission', labels, { signal, blockedKind: 'permission' }),
+          signal,
+        )
         optionId = request.options[labels.indexOf(selected ?? '')]?.optionId
       }
       catch { /* 宿主关闭、用户取消或中止 */ }
@@ -62,8 +65,34 @@ export async function permission(
   return { outcome: optionId !== undefined && !signal.aborted ? { outcome: 'selected', optionId } : { outcome: 'cancelled' } }
 }
 
+function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/** 合并部分 ACP 后端在 PromptResponse 上附带的 token 用量明细 */
+export function applyPromptUsage(usage: AssistantMessage['usage'], raw: unknown): void {
+  if (!raw || typeof raw !== 'object') return
+  const data = raw as Record<string, unknown>
+  const input = nonNegativeNumber(data.inputTokens)
+  const output = nonNegativeNumber(data.outputTokens)
+  const cacheRead = nonNegativeNumber(data.cachedReadTokens)
+  const cacheWrite = nonNegativeNumber(data.cachedWriteTokens)
+  const total = nonNegativeNumber(data.totalTokens)
+
+  if (input !== undefined) usage.input = input
+  if (output !== undefined) usage.output = output
+  if (cacheRead !== undefined) usage.cacheRead = cacheRead
+  if (cacheWrite !== undefined) usage.cacheWrite = cacheWrite
+  if (total !== undefined && total > 0) usage.totalTokens = total
+  else if (usage.totalTokens === 0) usage.totalTokens = usage.input + usage.output + usage.cacheRead + usage.cacheWrite
+}
+
 /** ACP 工具已经在后端执行；绝不生成会被 Pi 再执行一次的 toolCall */
-export function createTurnOutput(stream: AssistantMessageEventStream, partial: AssistantMessage) {
+export function createTurnOutput(
+  stream: AssistantMessageEventStream,
+  partial: AssistantMessage,
+  onContextWindow?: (size: number) => void,
+) {
   let open: 'text' | 'thinking' | undefined
 
   function flush() {
@@ -95,6 +124,15 @@ export function createTurnOutput(stream: AssistantMessageEventStream, partial: A
       case 'agent_thought_chunk':
         if (value.content.type === 'text') append(value.sessionUpdate === 'agent_message_chunk' ? 'text' : 'thinking', value.content.text)
         break
+      case 'usage_update': {
+        const used = nonNegativeNumber(value.used)
+        const size = nonNegativeNumber(value.size)
+        if (used !== undefined) partial.usage.totalTokens = used
+        if (size !== undefined && size > 0) onContextWindow?.(size)
+        const amount = nonNegativeNumber(value.cost?.amount)
+        if (amount !== undefined) partial.usage.cost.total = amount
+        break
+      }
     }
   }
 
