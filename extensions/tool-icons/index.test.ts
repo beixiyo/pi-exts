@@ -3,7 +3,7 @@ import { stripTerminalSequences, Text, visibleWidth } from '@earendil-works/pi-t
 import { expect, it, vi } from 'vitest'
 import toolIcons from './index'
 
-it('原生工具保留输出渲染器，用不同颜色和图标装饰命令首行', () => {
+it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名，未知命令回退为终端 sh', () => {
   vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
   try {
     const registerToolRenderer = vi.fn()
@@ -17,14 +17,47 @@ it('原生工具保留输出渲染器，用不同颜色和图标装饰命令首�
     })) as ToolDefinition
     expect(wrapped.renderResult).toBe(renderResult)
     const render = (command: string) => wrapped.renderCall!({ command }, theme, {} as Parameters<NonNullable<ToolDefinition['renderCall']>>[2])
+    const plain = (command: string) => stripTerminalSequences(render(command).render(80).join('\n'))
+
     const node = render('node app.mjs')
     expect(node.render(80).join('\n')).toContain('\x1b[33m')
-    expect(stripTerminalSequences(node.render(80).join('\n'))).toContain(' sh node app.mjs')
+    expect(plain('node app.mjs')).toContain(' node app.mjs')
+    expect(plain('node app.mjs')).not.toContain(' sh ')
     expect(node.render(8).every((line) => visibleWidth(line) <= 8)).toBe(true)
+
     expect(render('python3 script.py').render(80).join('\n')).toContain('\x1b[32m')
-    expect(stripTerminalSequences(render('gh status').render(80).join('\n'))).toContain(' sh gh status')
-    expect(stripTerminalSequences(render('echo gh').render(80).join('\n'))).toContain('󰆍 sh echo gh')
-    expect(stripTerminalSequences(render('bun run demo.ts').render(80).join('\n'))).toContain(' sh bun run demo.ts')
+    expect(plain('gh status')).toContain(' gh status')
+    expect(plain('git status -sb')).toContain(' git status -sb')
+    expect(plain('bun run demo.ts')).toContain(' bun run demo.ts')
+    expect(plain('pnpm i 2>&1')).toContain(' pnpm i 2>&1')
+    expect(plain('pnpx vitest run')).toContain(' pnpx vitest run')
+    expect(plain('npx tsc --noEmit')).toContain(' npx tsc --noEmit')
+    expect(plain('yarn build')).toContain(' yarn build')
+    expect(plain('vitest run')).toContain(' vitest run')
+
+    // 剥离 cd / export / 注释 / 内联环境变量前缀
+    expect(plain('cd /Users/es/project && pnpm i 2>&1')).toContain(' cd /Users/es/project && pnpm i 2>&1')
+    expect(plain('cd "dir with && spaces" && bun run build')).toContain(' cd "dir with && spaces" && bun run build')
+    expect(plain('# prepare\ncd packages/app\nCI=1 pnpm test')).toContain(' # prepare')
+    expect(plain('export NODE_ENV=production; npm run build')).toContain(' export NODE_ENV=production; npm run build')
+    expect(plain('env FOO="a && b" bun test')).toContain(' env FOO="a && b" bun test')
+
+    // 未识别的主命令保留终端图标与 sh 标记，且引号内的 && 不误判
+    expect(plain('echo gh')).toContain('󰆍 sh echo gh')
+    expect(plain('echo "foo && pnpm i"')).toContain('󰆍 sh echo "foo && pnpm i"')
+
+    // 文件工具接入 vv-icons files.json（含 brace 展开）
+    const wrappedRead = resolver('read', () => ({
+      renderCall: ({ path }: { path: string }) => new Text(`Read ${path}`, 0, 0),
+      renderResult,
+    })) as ToolDefinition
+    const renderRead = (path: string) =>
+      stripTerminalSequences(
+        wrappedRead.renderCall!({ path }, theme, {} as Parameters<NonNullable<ToolDefinition['renderCall']>>[2]).render(80).join('\n'),
+      )
+    expect(renderRead('/repo/AGENTS.md')).toContain(' Read /repo/AGENTS.md')
+    expect(renderRead('/repo/tsconfig.app.json')).toContain(' Read /repo/tsconfig.app.json')
+    expect(renderRead('/repo/pnpm-lock.yaml')).toContain(' Read /repo/pnpm-lock.yaml')
   }
   finally {
     vi.unstubAllEnvs()

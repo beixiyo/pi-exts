@@ -1,0 +1,587 @@
+[
+  {
+    "match": "charts",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{i18n,lang,locale,locales,translations}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{__test__,__tests__,cypress,e2e,spec,specs,test,tests}",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "ui",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{context,data,database,db,fixtures,migrations,models,seeders,seeds,state}",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "source",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{config,configs,settings}",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": "{helper,helpers,mocks,tools,util,utils}",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "{build,dist,out,output}",
+    "glyph": "󱧼",
+    "color": "grey"
+  },
+  {
+    "match": "{extensions,plugins}",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{backend,server}",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "uploads",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "downloads",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": ".github",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": ".vscode",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{demo,demos,example,examples}",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "bin",
+    "glyph": "󱧺",
+    "color": "grey"
+  },
+  {
+    "match": "{router,routes}",
+    "glyph": "󰑪",
+    "color": "blue"
+  },
+  {
+    "match": "{actions,workflows}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "android",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{http,public,static,web}",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "coverage",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "{doc,docs,documentation}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{lib,libs}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "app",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "core",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{blocks,common,components,comps,shared,widgets}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "mobile",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "target",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": "{client,frontend}",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "{.cache,cache}",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": ".next",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": ".nuxt",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": ".turbo",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": "{temp,tmp}",
+    "glyph": "󰪺",
+    "color": "grey"
+  },
+  {
+    "match": "api",
+    "glyph": "󱂛",
+    "color": "cyan"
+  },
+  {
+    "match": "{packages,pkg}",
+    "glyph": "󱧕",
+    "color": "red"
+  },
+  {
+    "match": "modules",
+    "glyph": "",
+    "color": "red"
+  },
+  {
+    "match": "pages",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{vendor,vendors}",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": "node_modules",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{layout,layouts}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{ci,controllers,handlers}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{.devcontainer,docker}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "features",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "{k8s,kubernetes}",
+    "glyph": "󱃂",
+    "color": "blue"
+  },
+  {
+    "match": "terraform",
+    "glyph": "󱁤",
+    "color": "purple"
+  },
+  {
+    "match": "nginx",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{grpc,rest}",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "deploy",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "graphql",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{log,logs}",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "storage",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "{middleware,middlewares,workers}",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "services",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "listeners",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": ".gitlab",
+    "glyph": "",
+    "color": "red"
+  },
+  {
+    "match": "events",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "jobs",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "tasks",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": ".claude",
+    "glyph": "󰚩",
+    "color": "orange"
+  },
+  {
+    "match": "queues",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "hooks",
+    "glyph": "󰛢",
+    "color": "cyan"
+  },
+  {
+    "match": "ios",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": "{store,stores}",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{interfaces,types,typings}",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "providers",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "src",
+    "open_glyph": "󰝰",
+    "color": "purple"
+  },
+  {
+    "match": "composables",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "desktop",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "{schema,schemas}",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{css,style,styles}",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "scss",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{theme,themes}",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "{assets,image,images,img,imgs}",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": ".idea",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": ".husky",
+    "glyph": "",
+    "color": "grey"
+  },
+  {
+    "match": ".circleci",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": ".git",
+    "glyph": "",
+    "color": "red"
+  },
+  {
+    "match": "{svg,svgs}",
+    "glyph": "󰜡",
+    "color": "yellow"
+  },
+  {
+    "match": "icons",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "fonts",
+    "glyph": "",
+    "color": "red"
+  },
+  {
+    "match": "scripts",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "views",
+    "glyph": "",
+    "color": "blue"
+  },
+  {
+    "match": "env",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "queries",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "proto",
+    "glyph": "󰿘",
+    "color": "grey"
+  },
+  {
+    "match": "{auth,authentication}",
+    "glyph": "󰍁",
+    "color": "yellow"
+  },
+  {
+    "match": "constants",
+    "glyph": "󰍂",
+    "color": "orange"
+  },
+  {
+    "match": "{decorator,decorators}",
+    "glyph": "󰑳",
+    "color": "purple"
+  },
+  {
+    "match": "{dto,dtos}",
+    "glyph": "󰇚",
+    "color": "blue"
+  },
+  {
+    "match": "{entity,entities}",
+    "glyph": "󰩮",
+    "color": "green"
+  },
+  {
+    "match": "{enum,enums}",
+    "glyph": "",
+    "color": "orange"
+  },
+  {
+    "match": "{exception,exceptions}",
+    "glyph": "",
+    "color": "red"
+  },
+  {
+    "match": "{function,functions}",
+    "glyph": "󰊕",
+    "color": "purple"
+  },
+  {
+    "match": "{generated,gen}",
+    "glyph": "󰙴",
+    "color": "grey"
+  },
+  {
+    "match": "{guard,guards}",
+    "glyph": "󰔡",
+    "color": "yellow"
+  },
+  {
+    "match": "{interceptor,interceptors}",
+    "glyph": "󰬠",
+    "color": "orange"
+  },
+  {
+    "match": "internal",
+    "glyph": "󰈽",
+    "color": "grey"
+  },
+  {
+    "match": "{mapper,mappers}",
+    "glyph": "󰍴",
+    "color": "blue"
+  },
+  {
+    "match": "{notification,notifications}",
+    "glyph": "󰂚",
+    "color": "orange"
+  },
+  {
+    "match": "{pipe,pipes}",
+    "glyph": "󰢉",
+    "color": "cyan"
+  },
+  {
+    "match": "{repository,repositories}",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "{resolver,resolvers}",
+    "glyph": "󰄴",
+    "color": "blue"
+  },
+  {
+    "match": "{resource,resources}",
+    "glyph": "󰞜",
+    "color": "green"
+  },
+  {
+    "match": "sdk",
+    "glyph": "󱈟",
+    "color": "blue"
+  },
+  {
+    "match": "security",
+    "glyph": "󰒃",
+    "color": "yellow"
+  },
+  {
+    "match": "{template,templates}",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": "{validator,validators,validation}",
+    "glyph": "󰱺",
+    "color": "green"
+  },
+  {
+    "match": "{.vercel,vercel}",
+    "glyph": "",
+    "color": "white"
+  },
+  {
+    "match": ".netlify",
+    "glyph": "",
+    "color": "cyan"
+  },
+  {
+    "match": ".terraform",
+    "glyph": "󱁢",
+    "color": "purple"
+  },
+  {
+    "match": "prisma",
+    "glyph": "",
+    "color": "purple"
+  },
+  {
+    "match": "supabase",
+    "glyph": "",
+    "color": "green"
+  },
+  {
+    "match": "storybook",
+    "glyph": "",
+    "color": "magenta"
+  },
+  {
+    "match": "__mocks__",
+    "glyph": "",
+    "color": "yellow"
+  },
+  {
+    "match": "{snapshot,snapshots,__snapshots__}",
+    "glyph": "󰙨",
+    "color": "grey"
+  }
+]

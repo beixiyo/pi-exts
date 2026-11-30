@@ -18,8 +18,12 @@ function iconRenderer(name: string, next: () => ToolRenderers | undefined): Tool
         ...context,
         lastComponent: previous instanceof IconHeader ? previous.content : previous,
       }) ?? new Text(fallbackTitle(name, theme.bold.bind(theme), original?.renderResult ? undefined : args), 0, 0)
-      const icon = toolIcon(name, toolPath(args), commandIconKey(toolCommand(args)))!
-      return new IconHeader(inner, paintToolIcon(theme, icon) + ' ', name === 'bash' || name === 'powershell')
+      const command = commandIconKey(toolCommand(args))
+      const icon = toolIcon(name, toolPath(args), command)!
+      const shellMode: ShellMode = name === 'bash' || name === 'powershell'
+        ? (command ? 'strip' : 'sh')
+        : 'none'
+      return new IconHeader(inner, paintToolIcon(theme, icon) + ' ', shellMode)
     },
   }
 }
@@ -32,24 +36,28 @@ function fallbackTitle(name: string, bold: (value: string) => string, args: unkn
 // 把上一帧的原始组件还给下游，保留原生渲染器的缓存和状态
 class IconHeader implements Component {
   private readonly indent: number
+  private readonly extra: number
 
-  constructor(readonly content: Component, private readonly prefix: string, private readonly shell: boolean) {
+  constructor(readonly content: Component, private readonly prefix: string, private readonly shell: ShellMode) {
     this.indent = visibleWidth(prefix)
+    // 未识别具体命令时把原生 `$ ` 换成 `sh `（多一列），识别出具体命令时直接去掉 `$ `（与 ACP 保持一致）
+    this.extra = Number(shell === 'sh')
   }
 
   render(width: number): readonly string[] {
-    // 原生 bash 的 `$` 比 `sh` 少一列，预留后再替换，避免窄屏越界
-    const bodyWidth = width - this.indent - Number(this.shell)
+    const bodyWidth = width - this.indent - this.extra
     if (bodyWidth <= 0) return this.content.render(width)
     return this.content.render(bodyWidth).map((line, index) => {
       if (index !== 0) return ' '.repeat(this.indent) + line
-      const heading = this.shell ? line.replace(/^((?:\x1b\[[\d;]*m)*)(?:\$|PS>) /, '$1sh ') : line
+      const heading = this.shell === 'none'
+        ? line
+        : line.replace(/^((?:\x1b\[[\d;]*m)*)(?:\$|PS>) /, this.shell === 'sh' ? '$1sh ' : '$1')
       return this.prefix + heading
     })
   }
 
   handleMouse(event: TuiMouseEvent) {
-    const bodyWidth = event.width - this.indent - Number(this.shell)
+    const bodyWidth = event.width - this.indent - this.extra
     if (bodyWidth <= 0) return this.content.handleMouse?.(event)
     if (event.x < this.indent) return
     return this.content.handleMouse?.({ ...event, x: event.x - this.indent, width: bodyWidth })
@@ -59,3 +67,5 @@ class IconHeader implements Component {
     this.content.invalidate()
   }
 }
+
+type ShellMode = 'none' | 'sh' | 'strip'
