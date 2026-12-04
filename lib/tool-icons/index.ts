@@ -45,7 +45,7 @@ const tools: Record<string, ToolIcon> = {
   search: searchIcon,
   ls: folderIcon,
   fetch: linkIcon,
-  ask_user: defaultToolIcon,
+  ask_user: { glyph: '?', color: 'cyan' },
   think: defaultToolIcon,
   mode: defaultToolIcon,
   tool: defaultToolIcon,

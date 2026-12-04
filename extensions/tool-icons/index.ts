@@ -1,6 +1,9 @@
-import type { ExtensionAPI, ToolRenderers } from '@earendil-works/pi-coding-agent'
+import type { CodemodeToolDetails, ExtensionAPI, Theme, ToolRenderers } from '@earendil-works/pi-coding-agent'
 import { type Component, Text, type TuiMouseEvent, visibleWidth } from '@earendil-works/pi-tui'
 import { commandIconKey, paintToolIcon, toolCommand, toolIcon, toolIconsEnabled, toolPath } from '../../lib/tool-icons'
+
+const codemodeSummary = Symbol('codemodeSummary')
+const maxCodemodeIcons = 6
 
 /** 只装饰原生工具标题，不接管工具执行逻辑 */
 export default function(pi: ExtensionAPI) {
@@ -9,7 +12,9 @@ export default function(pi: ExtensionAPI) {
 
 function iconRenderer(name: string, next: () => ToolRenderers | undefined): ToolRenderers | undefined {
   const original = next()
-  if (!toolIcon(name) || original?.renderShell === 'self') return original
+  if (original?.renderShell === 'self') return original
+  if (name === 'codemode') return codemodeRenderer(original)
+  if (!toolIcon(name)) return original
   return {
     ...original,
     renderCall(args, theme, context) {
@@ -25,6 +30,71 @@ function iconRenderer(name: string, next: () => ToolRenderers | undefined): Tool
         : 'none'
       return new IconHeader(inner, paintToolIcon(theme, icon) + ' ', shellMode)
     },
+  }
+}
+
+function codemodeRenderer(original: ToolRenderers | undefined): ToolRenderers | undefined {
+  const { renderCall, renderResult } = original ?? {}
+  if (!renderCall || !renderResult) return original
+
+  return {
+    ...original,
+    renderCall(args, theme, context) {
+      const previous = context.lastComponent
+      const inner = renderCall(args, theme, {
+        ...context,
+        lastComponent: previous instanceof CodemodeHeader ? previous.content : previous,
+      })
+      return new CodemodeHeader(inner, context.state)
+    },
+    renderResult(result, options, theme, context) {
+      context.state[codemodeSummary] = formatCodemodeSummary(result.details, theme)
+      return renderResult(result, options, theme, context)
+    },
+  }
+}
+
+function formatCodemodeSummary(details: CodemodeToolDetails | undefined, theme: Theme): string {
+  const calls = details?.calls
+  if (!Array.isArray(calls)) return ''
+
+  const glyphs = new Set<string>()
+  const items: string[] = []
+  for (const call of calls) {
+    const name = call?.name
+    if (typeof name !== 'string' || !name) continue
+    const icon = toolIcon(name) ?? toolIcon('tool')!
+    if (glyphs.has(icon.glyph)) continue
+    if (items.length === maxCodemodeIcons) {
+      items.push(theme.fg('muted', '...'))
+      break
+    }
+    glyphs.add(icon.glyph)
+    items.push(paintToolIcon(theme, icon))
+  }
+  return items.length ? `  ${items.join(' ')}` : ''
+}
+
+// Pi 先构建标题，再更新结果；绘制时读取行内共享状态，当前帧就能显示最新摘要
+class CodemodeHeader implements Component {
+  constructor(readonly content: Component, private readonly state: CodemodeRenderState) {}
+
+  render(width: number): readonly string[] {
+    const lines = this.content.render(width)
+    const summary = this.state[codemodeSummary]
+    if (!summary || !lines[0]) return lines
+
+    const title = lines[0].trimEnd()
+    if (visibleWidth(title + summary) > width) return lines
+    return [title + summary, ...lines.slice(1)]
+  }
+
+  handleMouse(event: TuiMouseEvent) {
+    return this.content.handleMouse?.(event)
+  }
+
+  invalidate() {
+    this.content.invalidate()
   }
 }
 
@@ -69,3 +139,4 @@ class IconHeader implements Component {
 }
 
 type ShellMode = 'none' | 'sh' | 'strip'
+type CodemodeRenderState = { [codemodeSummary]?: string }

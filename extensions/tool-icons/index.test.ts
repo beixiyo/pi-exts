@@ -1,4 +1,11 @@
-import type { ExtensionAPI, Theme, ToolDefinition } from '@earendil-works/pi-coding-agent'
+import {
+  type CodemodeToolDetails,
+  createCodemodeExtension,
+  type ExtensionAPI,
+  initTheme,
+  type Theme,
+  type ToolDefinition,
+} from '@earendil-works/pi-coding-agent'
 import { stripTerminalSequences, Text, visibleWidth } from '@earendil-works/pi-tui'
 import { expect, it, vi } from 'vitest'
 import toolIcons from './index'
@@ -10,7 +17,7 @@ it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名
     toolIcons({ registerToolRenderer } as unknown as ExtensionAPI)
     const resolver = registerToolRenderer.mock.calls[0]![0]
     const renderResult = vi.fn()
-    const theme = { fg: (_color: string, text: string) => text } as Theme
+    const theme = { fg: (_color: string, text: string) => text, bold: (text: string) => text } as Theme
     const wrapped = resolver('bash', () => ({
       renderCall: ({ command }: { command: string }) => new Text(`\x1b[1m$ ${command}\x1b[22m`, 0, 0),
       renderResult,
@@ -58,6 +65,64 @@ it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名
     expect(renderRead('/repo/AGENTS.md')).toContain(' Read /repo/AGENTS.md')
     expect(renderRead('/repo/tsconfig.app.json')).toContain(' Read /repo/tsconfig.app.json')
     expect(renderRead('/repo/pnpm-lock.yaml')).toContain(' Read /repo/pnpm-lock.yaml')
+
+    const ask = resolver('ask_user', () => undefined) as ToolDefinition
+    const askHeader = ask.renderCall!({}, theme, {} as Parameters<NonNullable<ToolDefinition['renderCall']>>[2])
+    expect(stripTerminalSequences(askHeader.render(80)[0]!).trimEnd()).toBe('? ask_user')
+  }
+  finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it('codemode 标题随原生结果更新，使用同一个图标的工具只占一个位置', () => {
+  vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
+  try {
+    const registerToolRenderer = vi.fn()
+    const registerTool = vi.fn()
+    const pi = { registerToolRenderer, registerTool } as unknown as ExtensionAPI
+    initTheme('dark')
+    createCodemodeExtension()(pi)
+    toolIcons(pi)
+
+    const original = registerTool.mock.calls[0]![0] as ToolDefinition
+    const resolve = registerToolRenderer.mock.calls[0]![0]
+    const wrapped = resolve('codemode', () => original) as ToolDefinition
+    const theme = { fg: (_color: string, text: string) => text, bold: (text: string) => text } as Theme
+    const context = { state: {}, expanded: true } as Parameters<NonNullable<ToolDefinition['renderCall']>>[2]
+    const args = { code: 'text(1)' }
+    const call = wrapped.renderCall!(args, theme, context)
+    const plain = (line: string) => stripTerminalSequences(line).trimEnd()
+    const title = () => plain(call.render(80)[0]!)
+    const result = (names: string[], isPartial: boolean) =>
+      wrapped.renderResult!(
+        {
+          content: [{ type: 'text', text: 'Script output' }],
+          details: { calls: names.map((name, i) => ({ id: String(i), name, args: '', status: 'ok' })) } satisfies CodemodeToolDetails,
+        },
+        { expanded: true, isPartial },
+        theme,
+        context,
+      )
+
+    expect(title()).toBe('codemode')
+    const names = ['read', 'write', 'bash', 'grep', 'custom_tool', 'ls', 'fetch']
+    result(names, true)
+    expect(title()).toBe('codemode  󰈔 󰆍   󰉋 ')
+
+    result([...names, 'edit'], true)
+    expect(title()).toBe('codemode  󰈔 󰆍   󰉋 ')
+
+    const output = result([...names, 'edit', 'ask_user'], false)
+    expect(title()).toBe('codemode  󰈔 󰆍   󰉋  ...')
+    expect(call.render(80).slice(1).map(plain)).toContain('text(1)')
+    expect(call.render(8).map(plain)[0]).toBe('codemode')
+    expect(output.render(80).map(plain)).toEqual(expect.arrayContaining(['✓ custom_tool', 'Script output']))
+
+    const nextCall = wrapped.renderCall!(args, theme, { ...context, lastComponent: call })
+    expect(plain(nextCall.render(80)[0]!)).toBe(title())
+    const otherCall = wrapped.renderCall!(args, theme, { ...context, state: {} })
+    expect(plain(otherCall.render(80)[0]!)).toBe('codemode')
   }
   finally {
     vi.unstubAllEnvs()
