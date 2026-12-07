@@ -1,13 +1,17 @@
 import type { CodemodeToolDetails, ExtensionAPI, Theme, ToolRenderers } from '@earendil-works/pi-coding-agent'
 import { type Component, Text, type TuiMouseEvent, visibleWidth } from '@earendil-works/pi-tui'
 import { commandIconKey, paintToolIcon, toolCommand, toolIcon, toolIconsEnabled, toolPath } from '../../lib/tool-icons'
+import { decorateCodeBlocks } from './code-blocks'
 
 const codemodeSummary = Symbol('codemodeSummary')
 const maxCodemodeIcons = 6
 
-/** 只装饰原生工具标题，不接管工具执行逻辑 */
+/** 只装饰工具标题和回复里的代码块，不接管执行或修改消息原文 */
 export default function(pi: ExtensionAPI) {
-  if (toolIconsEnabled()) pi.registerToolRenderer(iconRenderer)
+  if (!toolIconsEnabled()) return
+
+  pi.registerToolRenderer(iconRenderer)
+  pi.registerMarkdownTransformer(decorateCodeBlocks, { messageTypes: ['assistant'] })
 }
 
 function iconRenderer(name: string, next: () => ToolRenderers | undefined): ToolRenderers | undefined {

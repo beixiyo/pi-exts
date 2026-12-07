@@ -3,10 +3,12 @@ import { readExtensionConfig } from '../settings'
 import rawDirectories from './data/directories.json'
 import rawExtensions from './data/extensions.json'
 import rawFiles from './data/files.json'
+import rawFiletypes from './data/filetypes.json'
 import rawUi from './data/ui.json'
 
 const ui = loadDict(rawUi)
 const extensions = loadDict(rawExtensions)
+const filetypes = loadDict(rawFiletypes)
 const { exact: fileIcons, lower: fileIconsLower } = loadRules(rawFiles)
 const { exact: dirIcons } = loadRules(rawDirectories)
 
@@ -213,9 +215,16 @@ function loadRules(raw: readonly RawRuleEntry[]): { exact: Record<string, ToolIc
   return { exact, lower }
 }
 
-/** 图标只装饰文本；终端没有 Nerd Font 时可关闭两处工具图标 */
+/** 图标只装饰文本；终端没有 Nerd Font 时可关闭 */
 export function toolIconsEnabled(): boolean {
   return readExtensionConfig('toolIcons')?.enabled !== false
+}
+
+/** 先按扩展名查图标，未命中时按 vv-icons 的 filetype 查找 */
+export function paintCodeLanguageIcon(language: string): string | undefined {
+  const key = language.toLowerCase()
+  const icon = Object.hasOwn(extensions, key) ? extensions[key] : Object.hasOwn(filetypes, key) ? filetypes[key] : undefined
+  return icon && (paintIconColor(icon) ?? icon.glyph)
 }
 
 /** 从命令的首个实际可执行名推断图标（自动剥离注释、cd/export 等前置环境准备与内联变量），不解析参数或执行命令 */
@@ -386,8 +395,12 @@ export function toolIcon(name: string, path?: string, command?: CommandIconKey):
 
 /** 彩色字形按 vv-icons 的分类着色；中性色跟随主题，避免浅色背景上的白字 */
 export function paintToolIcon(theme: Theme, icon: ToolIcon): string {
+  return paintIconColor(icon) ?? theme.fg(icon.color === 'white' ? 'text' : 'muted', icon.glyph)
+}
+
+function paintIconColor(icon: ToolIcon): string | undefined {
   const color = Object.hasOwn(ansiColors, icon.color) ? ansiColors[icon.color] : undefined
-  return color ? `\x1b[${color}m${icon.glyph}\x1b[39m` : theme.fg(icon.color === 'white' ? 'text' : 'muted', icon.glyph)
+  return color ? `\x1b[${color}m${icon.glyph}\x1b[39m` : undefined
 }
 
 /** 原生文件工具入参只读取显式路径 */

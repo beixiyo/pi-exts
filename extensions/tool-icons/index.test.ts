@@ -2,11 +2,14 @@ import {
   type CodemodeToolDetails,
   createCodemodeExtension,
   type ExtensionAPI,
+  getMarkdownTheme,
   initTheme,
+  type MarkdownTransformer,
+  type MarkdownTransformerOptions,
   type Theme,
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
-import { stripTerminalSequences, Text, visibleWidth } from '@earendil-works/pi-tui'
+import { Markdown, stripTerminalSequences, Text, visibleWidth } from '@earendil-works/pi-tui'
 import { expect, it, vi } from 'vitest'
 import toolIcons from './index'
 
@@ -14,7 +17,7 @@ it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名
   vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
   try {
     const registerToolRenderer = vi.fn()
-    toolIcons({ registerToolRenderer } as unknown as ExtensionAPI)
+    toolIcons({ registerToolRenderer, registerMarkdownTransformer: vi.fn() } as unknown as ExtensionAPI)
     const resolver = registerToolRenderer.mock.calls[0]![0]
     const renderResult = vi.fn()
     const theme = { fg: (_color: string, text: string) => text, bold: (text: string) => text } as Theme
@@ -75,12 +78,65 @@ it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名
   }
 })
 
+it('回复里的围栏代码块显示彩色语言图标，原生代码高亮不变', () => {
+  vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
+  try {
+    const registerMarkdownTransformer = vi.fn<(transform: MarkdownTransformer, options: MarkdownTransformerOptions) => void>()
+    toolIcons({ registerToolRenderer: vi.fn(), registerMarkdownTransformer } as unknown as ExtensionAPI)
+    const [decorate, options] = registerMarkdownTransformer.mock.calls[0]!
+    expect(options.messageTypes).toEqual(['assistant'])
+    const width = 80
+    const transform = (markdown: string, isStreaming = false) =>
+      decorate(markdown, {
+        messageType: 'assistant',
+        availableWidth: width,
+        isStreaming,
+      })
+    initTheme('dark')
+    const render = (markdown: string) => new Markdown(markdown, 0, 0, getMarkdownTheme()).render(width)
+    const plain = (line: string) => stripTerminalSequences(line).trimEnd()
+    const source = '示例\n```js\nconst value = 42\n```'
+    const before = render(source)
+    const after = render(transform(source))
+    expect(after.map(plain)).toEqual(expect.arrayContaining(['示例', ' js', '```js', '  const value = 42']))
+    expect(after.find((line) => plain(line) === ' js')).toContain('\x1b[33m\x1b[39m')
+    expect(after.slice(after.findIndex((line) => plain(line) === '```js'))).toEqual(
+      before.slice(before.findIndex((line) => plain(line) === '```js')),
+    )
+
+    const streaming = '~~~py\nprint(42)'
+    expect(render(transform(streaming, true)).find((line) => plain(line) === ' py')).toContain('\x1b[32m\x1b[39m')
+    expect(transform('~~~py', true)).toBe('~~~py')
+    expect(render(transform('```d.ts\nexport {}\n```')).map(plain)).toContain(' d.ts')
+
+    const filetypes =
+      '```JavaScript\nlet x = 1\n```\n```python\nprint(42)\n```\n```rust\nfn main() {}\n```\n```kotlin\nval x = 1\n```\n```dockerfile\nFROM scratch\n```'
+    const filetypeLines = render(transform(filetypes))
+    expect(filetypeLines.find((line) => plain(line) === ' JavaScript')).toContain('\x1b[33m\x1b[39m')
+    expect(filetypeLines.find((line) => plain(line) === ' python')).toContain('\x1b[32m\x1b[39m')
+    expect(filetypeLines.map(plain)).toContain(' rust')
+    expect(filetypeLines.find((line) => plain(line) === ' kotlin')).toContain('\x1b[95m\x1b[39m')
+    expect(filetypeLines.find((line) => plain(line) === '󰡨 dockerfile')).toContain('\x1b[34m󰡨\x1b[39m')
+    expect(transform('行内 `js`\n\n```unknown\nfoo\n```\n\n```\nbar\n```')).toBe('行内 `js`\n\n```unknown\nfoo\n```\n\n```\nbar\n```')
+    const example = '````md\n```js\nconst demo = 1\n```\n````\n```js\nconst actual = 2\n```'
+    expect(render(transform(example)).map(plain).filter((line) => line.includes(''))).toEqual([' js'])
+
+    const hiddenFence = '<!--\r\n```js\r\n-->\r\n```js\r\nconst actual = 2\r\n```'
+    expect(stripTerminalSequences(transform(hiddenFence))).toBe(
+      '<!--\r\n```js\r\n-->\r\n\r\n js\r\n```js\r\nconst actual = 2\r\n```',
+    )
+  }
+  finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it('codemode 标题随原生结果更新，使用同一个图标的工具只占一个位置', () => {
   vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
   try {
     const registerToolRenderer = vi.fn()
     const registerTool = vi.fn()
-    const pi = { registerToolRenderer, registerTool } as unknown as ExtensionAPI
+    const pi = { registerToolRenderer, registerTool, registerMarkdownTransformer: vi.fn() } as unknown as ExtensionAPI
     initTheme('dark')
     createCodemodeExtension()(pi)
     toolIcons(pi)
