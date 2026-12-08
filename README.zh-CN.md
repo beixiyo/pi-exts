@@ -23,8 +23,8 @@
     <th>After — 安装 <code>@jl-org/pi-exts</code></th>
   </tr>
   <tr>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/before.png" alt="原生 pi" width="420" /></td>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/after.png" alt="安装 pi-exts" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/before.png" alt="原生 pi" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/after.png" alt="安装 pi-exts" width="420" /></td>
   </tr>
 </table>
 
@@ -97,7 +97,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 | `symbol-reference` | `#` 补全 | 输入项目符号名，插入带文件位置的引用；CLI 可替换 |
 | `md-code-bg` | 渲染 | markdown 行内代码背景色 |
 | `acp` | `acp/*` 模型 | 在 Pi 中驱动 ACP v1 stdio agent，支持流式输出、权限审批和会话恢复 |
-| `tool-icons` | 渲染 | 为 Pi 原生工具和 MCP 工具加 Nerd Font 图标 |
+| `tool-icons` | 渲染 | 为 Pi 原生工具、MCP 工具和代码块加 Nerd Font 图标 |
 
 所有配置都从 `~/.pi/agent/settings.json` 读取，**全部可省略**——每个扩展都有合理默认值
 
@@ -156,8 +156,8 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ### ask_user
 
-<!-- screenshot: the dialog with an option list + custom answer input, ideally multi-select mode -->
-![ask_user](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/ask-user.png)
+<!-- screenshot: ? 图标头部、多选复选框、None of the above、自定义输入框与紧凑符号提示 -->
+![ask_user](https://github.com/beixiyo/pi-exts/releases/download/media/ask-user.png)
 
 agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好、取舍或权限不明确时，先提问再执行，不擅自猜测。代码、文档可查的事实先自行核实，仍有疑问再问。相关问题通过 `questions: [...]` 批量提出，返回规整 Q/A 结果
 
@@ -178,8 +178,8 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 
 ### /yank
 
-<!-- screenshot: the picker in answers mode with an expanded code block -->
-![/yank](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/yank.png)
+<!-- screenshot: answers 模式下展开多代码块 -->
+![/yank](https://github.com/beixiyo/pi-exts/releases/download/media/yank.png)
 
 从会话中挑选内容复制——一字不差
 
@@ -218,8 +218,8 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 
 ### /status
 
-<!-- screenshot: the session status card with the resume command highlighted -->
-![/status](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/status.png)
+<!-- screenshot: 会话状态卡片与高亮恢复命令 -->
+![/status](https://github.com/beixiyo/pi-exts/releases/download/media/status.png)
 
 在聊天记录中追加一张持久卡片（不进 LLM 上下文）：会话名、Session ID、会话文件、可直接粘贴的恢复命令、工作目录、git 分支、模型、上下文用量。同等信息自动复制到剪贴板——粘贴给其他 Agent 或新会话，从上次中断处无缝接力
 
@@ -234,8 +234,8 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 
 ### Statusline
 
-<!-- screenshot: full-width footer with model/thinking/branch on the left, context% + quotas on the right, session-name badge on the input border -->
-![statusline](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/statusline.png)
+<!-- screenshot: 左侧 model/thinking/branch，右侧 context% + 配额，第二行扩展 statusRow 与边框会话名徽标 -->
+![statusline](https://github.com/beixiyo/pi-exts/releases/download/media/statusline.png)
 
 声明式状态栏：左右段落列表、逐段颜色（主题语义色 / 真彩 hex / 按用量自动变色的 `auto`）、后台节流刷新的厂商配额、嵌入输入框边框的会话名徽标（装饰现有编辑器，与 [pi-vim](https://www.npmjs.com/package/pi-vim) 兼容）
 
@@ -281,8 +281,8 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 
 ### Slash anywhere
 
-<!-- screenshot: typing mid-sentence with "$" triggering the command autocomplete -->
-![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/slash-anywhere.png)
+<!-- screenshot: 句中打 $ 触发 skill 补全 -->
+![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/media/slash-anywhere.png)
 
 pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：空白后打 `$cmd` 自动弹层，或 `/cmd` + Tab 手动触发。`$` 通道默认**只建议 skill**（可用 `autoSources` 调整）；`/` + Tab 手动通道始终建议全部（命令、prompt、skill）。行首 `/` 的命令名与参数补全保持 pi 内置行为；例外：行内后续打 `$cmd` 的句中自动通道优先生效（如 skill 补全产物后继续引用）
 
@@ -297,6 +297,9 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 ```
 
 ### 项目符号引用
+
+<!-- screenshot: 输入 #p 触发项目符号补全，显示类型、文件位置与签名详情 -->
+![symbol reference](https://github.com/beixiyo/pi-exts/releases/download/media/symbol-reference.png)
 
 在输入框行首或空白后输入 `#create`，停止输入 80ms 后查询项目符号。裸 `#` 不查询；选中后插入如 `#createDebug lib/debug.ts:12` 的纯引用。候选显示符号类型、位置、详情
 
@@ -320,6 +323,29 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 - 自定义工具在 stdout 输出 JSON 数组即可：`[{"name":"createDebug","path":"lib/debug.ts","line":12,"character":17,"kind":"Function"}]`。`name`、`path`、`line` 必填，行列 **1-based**；`character` 默认 1，其余描述字段可省略。也兼容 vv-mcp 的 `{ "symbols": { "文件路径": [{ "name": "…", "range": "12:17-12:28", "kind": "Function" }] } }`；无位置条目跳过，不伪造行号
 - 空结果输出 `[]` 或 `{"symbols":{}}`；错误以非零退出码或 stderr 报告。失败不显示候选，每会话最多提醒一次；不缓存失败结果，后续输入仍可重试
 - 配置位于 `~/.pi/agent/settings.json` 或可信项目的 `.pi/settings.json`
+
+### 工具与代码块图标
+
+<!-- screenshot: 文件编辑、Shell 命令、codemode 子调用汇总与围栏代码块的 Nerd Font 图标 -->
+![tool icons](https://github.com/beixiyo/pi-exts/releases/download/media/tool-icons.png)
+
+为 Pi 原生工具标题、ACP 工具卡片、MCP 工具（`mcp__*`）以及回复中的围栏代码块加上 Nerd Font 图标（基于 `vv-icons` 数据源）：
+
+- **文件工具**（`read`、`write`、`edit`）：按特殊文件名与扩展名匹配图标（如 `package.json`、`.ts`、`.rs`）
+- **Shell 命令**（`bash`、`powershell`）：自动跳过 `cd`、`export`、内联环境变量和 `#` 注释，按首个实际可执行名识别图标（如 `git`、`gh`、`pnpm`、`bun`、`vitest`、`node`、`python`、`docker`），命中时去掉 `$ `，未识别时回退为 `sh`
+- **`ask_user` 与 `codemode`**：`ask_user` 显示 `?`；`codemode` 会在标题右侧实时追加去重后的子调用图标摘要
+- **代码块图标**：assistant 回复中的围栏代码块上方自动显示彩色语言图标与语言名
+
+> 终端需安装 Nerd Font；如果图标显示为方块可在配置中关闭：
+
+```jsonc
+// ~/.pi/agent/settings.json —— 可省略
+{
+  "toolIcons": {
+    "enabled": true
+  }
+}
+```
 
 ### 行内代码背景
 

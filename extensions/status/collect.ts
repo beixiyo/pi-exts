@@ -8,13 +8,16 @@ import { join } from 'node:path'
 import type { StatusData } from './card'
 
 /** 路径显示缩写：$HOME → ~ */
-function shortenPath(path: string, home: string): string {
-  return path === home ? '~' : path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
+export function shortenPath(path: string, home: string): string {
+  const normalizedHome = home.endsWith('/') && home.length > 1 ? home.slice(0, -1) : home
+  if (!normalizedHome || normalizedHome === '/') return path
+  return path === normalizedHome ? '~' : path.startsWith(`${normalizedHome}/`) ? `~${path.slice(normalizedHome.length)}` : path
 }
 
-/** 含空白路径加引号（对齐 pi 内置 formatResumeCommand 的 shell 安全习惯） */
-function quoteIfNeeded(text: string): string {
-  return /\s/.test(text) ? `"${text}"` : text
+/** 含空白路径加引号（带空白时不用 ~，避免引号阻断波浪线展开） */
+function formatShellPath(path: string, home: string): string {
+  const short = shortenPath(path, home)
+  return /\s/.test(short) ? `"${path}"` : short
 }
 
 /** 查询 cwd 的当前分支，非 git 仓库或失败返回 undefined */
@@ -44,11 +47,11 @@ export async function collectStatus(pi: ExtensionAPI, ctx: ExtensionCommandConte
   const resumeParts = persisted
     ? [
       'cd',
-      quoteIfNeeded(ctx.cwd),
+      formatShellPath(ctx.cwd, home),
       '&&',
       'pi',
       ...(sessionDir !== join(getAgentDir(), 'sessions')
-        ? ['--session-dir', quoteIfNeeded(shortenPath(sessionDir, home))]
+        ? ['--session-dir', formatShellPath(sessionDir, home)]
         : []),
       '--session',
       sessionId,
@@ -73,7 +76,7 @@ export async function collectStatus(pi: ExtensionAPI, ctx: ExtensionCommandConte
     { label: 'Session ID', value: sessionId },
     { label: 'Session file', value: persisted ? shortenPath(sessionFile!, home) : 'not persisted' },
     { label: 'Resume', value: resumeCmd, highlight: true },
-    { label: 'cwd', value: ctx.cwd },
+    { label: 'cwd', value: shortenPath(ctx.cwd, home) },
     { label: 'Model', value: modelText },
     { label: 'Context', value: contextText },
     { label: 'pi storage', value: agentDir },

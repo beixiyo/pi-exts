@@ -16,23 +16,27 @@ export default function(pi: ExtensionAPI) {
 
 function iconRenderer(name: string, next: () => ToolRenderers | undefined): ToolRenderers | undefined {
   const original = next()
-  if (original?.renderShell === 'self') return original
   if (name === 'codemode') return codemodeRenderer(original)
   if (!toolIcon(name)) return original
+  const selfShell = original?.renderShell === 'self'
   return {
     ...original,
     renderCall(args, theme, context) {
       const previous = context.lastComponent
       const inner = original?.renderCall?.(args, theme, {
         ...context,
-        lastComponent: previous instanceof IconHeader ? previous.content : previous,
+        lastComponent: previous instanceof IconHeader || previous instanceof SelfShellHeader ? previous.content : previous,
       }) ?? new Text(fallbackTitle(name, theme.bold.bind(theme), original?.renderResult ? undefined : args), 0, 0)
       const command = commandIconKey(toolCommand(args))
       const icon = toolIcon(name, toolPath(args), command)!
       const shellMode: ShellMode = name === 'bash' || name === 'powershell'
         ? (command ? 'strip' : 'sh')
         : 'none'
-      return new IconHeader(inner, paintToolIcon(theme, icon) + ' ', shellMode)
+      const prefix = paintToolIcon(theme, icon) + ' '
+      if (selfShell && original?.renderCall) {
+        return isChildBox(inner) ? new SelfShellHeader(inner, prefix, shellMode) : inner
+      }
+      return new IconHeader(inner, prefix, shellMode)
     },
   }
 }
@@ -107,6 +111,41 @@ function fallbackTitle(name: string, bold: (value: string) => string, args: unkn
   return bold(name.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')) + (json ? `\n\n${json}` : '')
 }
 
+function isChildBox(component: unknown): component is ChildBox {
+  return component !== null && typeof component === 'object' && 'children' in component && Array.isArray((component as ChildBox).children)
+}
+
+// renderShell: 'self' 的组件（如内置 edit 的 Box）自带背景与上下 padding，不能在外部套 IconHeader；
+// 且 renderResult 会就地重建 children，因此必须在每次渲染前把首行子组件包上图标并刷新 Box 缓存
+class SelfShellHeader implements Component {
+  constructor(
+    readonly content: ChildBox,
+    private readonly prefix: string,
+    private readonly shell: ShellMode,
+  ) {}
+
+  render(width: number): readonly string[] {
+    const first = this.content.children[0]
+    if (first && !(first instanceof IconHeader)) {
+      this.content.children[0] = new IconHeader(first, this.prefix, this.shell)
+      this.content.invalidate()
+    }
+    else if (first instanceof IconHeader && !first.matches(this.prefix, this.shell)) {
+      this.content.children[0] = new IconHeader(first.content, this.prefix, this.shell)
+      this.content.invalidate()
+    }
+    return this.content.render(width)
+  }
+
+  handleMouse(event: TuiMouseEvent) {
+    return this.content.handleMouse?.(event)
+  }
+
+  invalidate() {
+    this.content.invalidate()
+  }
+}
+
 // 把上一帧的原始组件还给下游，保留原生渲染器的缓存和状态
 class IconHeader implements Component {
   private readonly indent: number
@@ -116,6 +155,10 @@ class IconHeader implements Component {
     this.indent = visibleWidth(prefix)
     // 未识别具体命令时把原生 `$ ` 换成 `sh `（多一列），识别出具体命令时直接去掉 `$ `（与 ACP 保持一致）
     this.extra = Number(shell === 'sh')
+  }
+
+  matches(prefix: string, shell: ShellMode): boolean {
+    return this.prefix === prefix && this.shell === shell
   }
 
   render(width: number): readonly string[] {
@@ -144,3 +187,4 @@ class IconHeader implements Component {
 
 type ShellMode = 'none' | 'sh' | 'strip'
 type CodemodeRenderState = { [codemodeSummary]?: string }
+type ChildBox = Component & { children: Component[] }

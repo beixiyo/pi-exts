@@ -23,8 +23,8 @@
     <th>After — with <code>@jl-org/pi-exts</code></th>
   </tr>
   <tr>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/before.png" alt="stock pi" width="420" /></td>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/after.png" alt="pi with pi-exts" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/before.png" alt="stock pi" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/after.png" alt="pi with pi-exts" width="420" /></td>
   </tr>
 </table>
 
@@ -97,7 +97,7 @@ This package ships 10 extensions. Pick exactly the ones you want — three ways:
 | `symbol-reference` | `#` completion | Reference project symbols with file locations through a replaceable CLI |
 | `md-code-bg` | rendering | Colored background for markdown inline code |
 | `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
-| `tool-icons` | rendering | Nerd Font icons for Pi tool calls and MCP tools with Pi\'s renderer API |
+| `tool-icons` | rendering | Nerd Font icons for Pi tool calls, MCP tools, and fenced code blocks |
 | `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
 
 All configuration lives in `~/.pi/agent/settings.json` and is **entirely optional** — every extension ships with sensible defaults.
@@ -157,8 +157,8 @@ Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent
 
 ### ask_user
 
-<!-- screenshot: the dialog with an option list + custom answer input, ideally multi-select mode -->
-![ask_user](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/ask-user.png)
+<!-- screenshot: the dialog with ? header, multi-select checkboxes, None of the above, custom answer input, and compact key hints -->
+![ask_user](https://github.com/beixiyo/pi-exts/releases/download/media/ask-user.png)
 
 The agent gets an `ask_user` tool for clarifying requirements and decisions before acting on assumptions. It investigates facts available in code or docs itself and asks about remaining uncertainties. Pass related questions together in `questions: [...]`; answers return as a Q/A list.
 
@@ -179,8 +179,8 @@ The agent gets an `ask_user` tool for clarifying requirements and decisions befo
 
 ### /yank
 
-<!-- screenshot: the picker in answers mode with an expanded code block -->
-![/yank](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/yank.png)
+<!-- screenshot: the picker in answers mode with expanded code blocks -->
+![/yank](https://github.com/beixiyo/pi-exts/releases/download/media/yank.png)
 
 Pick content from the conversation and copy it — exactly as it was written.
 
@@ -220,7 +220,7 @@ Names the session automatically after the first turn settles, using a cheap mode
 ### /status
 
 <!-- screenshot: the session status card with the resume command highlighted -->
-![/status](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/status.png)
+![/status](https://github.com/beixiyo/pi-exts/releases/download/media/status.png)
 
 Appends a persistent card to the transcript (not sent to the LLM) with session name, ID, session file, a ready-to-paste resume command, cwd, git branch, model, and context usage. The same info is automatically copied to the clipboard — paste it into another agent or a fresh session to pick up where you left off.
 
@@ -235,8 +235,8 @@ Appends a persistent card to the transcript (not sent to the LLM) with session n
 
 ### Statusline
 
-<!-- screenshot: full-width footer with model/thinking/branch on the left, context% + quotas on the right, session-name badge on the input border -->
-![statusline](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/statusline.png)
+<!-- screenshot: full-width footer with model/thinking/branch on the left, context% + quotas on the right, extension statusRow below, and session-name badge on the input border -->
+![statusline](https://github.com/beixiyo/pi-exts/releases/download/media/statusline.png)
 
 A declarative footer: left/right segment lists, per-segment colors (theme color, truecolor hex, or `auto` for usage-based coloring), provider quotas refreshed in the background, and a session-name badge embedded in the input border (delegates to the existing editor — works with [pi-vim](https://www.npmjs.com/package/pi-vim)).
 
@@ -283,7 +283,7 @@ To debug a missing quota: start pi with `QUOTA_DEBUG=1` and check `/tmp/quota-de
 ### Slash anywhere
 
 <!-- screenshot: typing mid-sentence with "$" triggering the command autocomplete -->
-![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/slash-anywhere.png)
+![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/media/slash-anywhere.png)
 
 pi only offers command completion when `/` starts the line. This adds mid-sentence completion: type `$cmd` after a space to trigger automatically, or `/cmd` + Tab manually. The `$` channel suggests **skills only** by default (`autoSources`); the `/` + Tab channel suggests everything (commands, prompts, skills). Line-leading `/` command-name and argument completion keeps pi's built-in behavior; the exception is a later `$cmd` token on such a line, which the mid-sentence auto channel serves first (e.g. referencing another skill after a completed one).
 
@@ -298,6 +298,9 @@ pi only offers command completion when `/` starts the line. This adds mid-senten
 ```
 
 ### Project symbol references
+
+<!-- screenshot: typing "#p" triggering project symbol completion with kind, file location, and detail -->
+![symbol reference](https://github.com/beixiyo/pi-exts/releases/download/media/symbol-reference.png)
 
 Type `#create` at the start of a line or after whitespace to query project symbols after an 80ms pause. A bare `#` does not query. Selecting a candidate inserts a reference such as `#createDebug lib/debug.ts:12`. Candidates show kind, location and detail.
 
@@ -321,6 +324,29 @@ Uses the `vv-mcp` CLI from [vv-mcp.nvim](https://github.com/beixiyo/vv-mcp.nvim)
 - Custom tools print a JSON array on stdout: `[{"name":"createDebug","path":"lib/debug.ts","line":12,"character":17,"kind":"Function"}]`. `name`, `path` and `line` are required; positions are **1-based**, `character` defaults to 1, and description fields are optional. Also accepts vv-mcp's `{ "symbols": { "file path": [{ "name": "…", "range": "12:17-12:28", "kind": "Function" }] } }`. Entries without a usable location are skipped rather than assigned an invented line
 - Empty results: `[]` or `{"symbols":{}}`. Report failures using a nonzero exit code with stderr details. Failures show no candidates and at most one warning per session; subsequent input can retry
 - Configure in `~/.pi/agent/settings.json` or a trusted project's `.pi/settings.json`
+
+### Tool icons
+
+<!-- screenshot: Nerd Font icons for file edits, shell commands, codemode summaries, and fenced code blocks -->
+![tool icons](https://github.com/beixiyo/pi-exts/releases/download/media/tool-icons.png)
+
+Decorates native Pi tool headers, ACP tool cards, MCP tools (`mcp__*`), and assistant markdown code blocks with Nerd Font icons (`vv-icons` data).
+
+- **File tools** (`read`, `write`, `edit`): match filenames and extensions (e.g. `package.json`, `.ts`, `.rs`).
+- **Shell commands** (`bash`, `powershell`): resolve the first executable after stripping `cd` / `export` / inline env assignments / `#` comments (e.g. `git`, `gh`, `pnpm`, `bun`, `vitest`, `node`, `python`, `docker`), stripping `$ ` when matched and falling back to `sh` otherwise.
+- **`ask_user` & `codemode`**: `ask_user` shows `?`; `codemode` appends deduplicated icons of its inner tool calls to the title line.
+- **Code blocks**: assistant fenced code blocks display a colored language icon and label above the opening fence.
+
+> Requires a Nerd Font in your terminal. Disable if glyphs render as missing boxes:
+
+```jsonc
+// ~/.pi/agent/settings.json — optional
+{
+  "toolIcons": {
+    "enabled": true
+  }
+}
+```
 
 ### Inline code background
 

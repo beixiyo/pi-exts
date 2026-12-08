@@ -1,6 +1,6 @@
 {
   "name": "@jl-org/pi-exts",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Extension bundle for the Pi coding agent: ask_user dialog tool, /yank picker, statusline with provider quotas, session auto-rename, mid-sentence slash completion, and more",
   "type": "module",
   "license": "MIT",
@@ -45,7 +45,7 @@
     "themes": [
       "./themes"
     ],
-    "image": "https://github.com/beixiyo/pi-exts/releases/download/v0.1.0/after.png"
+    "image": "https://github.com/beixiyo/pi-exts/releases/download/media/after.png"
   },
   "publishConfig": {
     "access": "public"

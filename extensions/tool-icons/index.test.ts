@@ -1,6 +1,7 @@
 import {
   type CodemodeToolDetails,
   createCodemodeExtension,
+  createEditToolDefinition,
   type ExtensionAPI,
   getMarkdownTheme,
   initTheme,
@@ -11,6 +12,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import { Markdown, stripTerminalSequences, Text, visibleWidth } from '@earendil-works/pi-tui'
 import { expect, it, vi } from 'vitest'
+import { toolIcon } from '../../lib/tool-icons'
 import toolIcons from './index'
 
 it('原生工具使用 vv-icons 数据源，识别特定命令与特殊文件名，未知命令回退为终端 sh', () => {
@@ -179,6 +181,68 @@ it('codemode 标题随原生结果更新，使用同一个图标的工具只占�
     expect(plain(nextCall.render(80)[0]!)).toBe(title())
     const otherCall = wrapped.renderCall!(args, theme, { ...context, state: {} })
     expect(plain(otherCall.render(80)[0]!)).toBe('codemode')
+  }
+  finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+it('renderShell 为 self 的内置 edit 在 Box 首行标题前显示文件图标，renderResult 重建后不丢失', () => {
+  vi.stubEnv('PI_CODING_AGENT_DIR', '/dev/null')
+  try {
+    const registerToolRenderer = vi.fn()
+    toolIcons({ registerToolRenderer, registerMarkdownTransformer: vi.fn() } as unknown as ExtensionAPI)
+    const resolve = registerToolRenderer.mock.calls[0]![0]
+    const original = createEditToolDefinition(process.cwd())
+    const wrapped = resolve('edit', () => original) as ToolDefinition
+    expect(wrapped.renderShell).toBe('self')
+
+    const theme = {
+      fg: (_color: string, text: string) => text,
+      bg: (_color: string, text: string) => text,
+      bold: (text: string) => text,
+    } as Theme
+    const context = {
+      state: {},
+      cwd: process.cwd(),
+      outputPad: 1,
+      expanded: false,
+      argsComplete: false,
+      isPartial: false,
+      isError: false,
+      args: { path: 'src/app.ts', edits: [{ oldText: 'a', newText: 'b' }] },
+      invalidate: vi.fn(),
+    } as unknown as Parameters<NonNullable<ToolDefinition['renderCall']>>[2]
+
+    const plainLines = (component: ReturnType<NonNullable<ToolDefinition['renderCall']>>) =>
+      component.render(80).map((line) => stripTerminalSequences(line).trimEnd())
+
+    const tsGlyph = toolIcon('edit', 'src/app.ts')!.glyph
+    const pkgGlyph = toolIcon('edit', 'package.json')!.glyph
+
+    const call = wrapped.renderCall!(context.args, theme, context)
+    expect(plainLines(call)[0]).toBe('')
+    expect(plainLines(call)[1]).toBe(` ${tsGlyph} edit src/app.ts`)
+
+    // renderResult 就地重建 Box 子组件但不重调 renderCall，图标仍保留在标题行且 diff 不多缩进
+    wrapped.renderResult!(
+      {
+        content: [{ type: 'text', text: 'Updated' }],
+        details: { diff: '- 1 a\n+ 1 b', firstChangedLine: 1 },
+      },
+      { expanded: false, isPartial: false },
+      theme,
+      context,
+    )
+    const afterResult = plainLines(call)
+    expect(afterResult[0]).toBe('')
+    expect(afterResult[1]).toBe(` ${tsGlyph} edit src/app.ts`)
+    expect(afterResult.some((line) => line.includes('+ 1 b'))).toBe(true)
+
+    // 复用 lastComponent 切换到不同文件时同步更新图标
+    const nextArgs = { path: 'package.json', edits: [{ oldText: '1', newText: '2' }] }
+    const nextCall = wrapped.renderCall!(nextArgs, theme, { ...context, lastComponent: call, args: nextArgs })
+    expect(plainLines(nextCall)[1]).toBe(` ${pkgGlyph} edit package.json`)
   }
   finally {
     vi.unstubAllEnvs()
