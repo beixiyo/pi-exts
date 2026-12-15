@@ -1,6 +1,7 @@
 import type { CreateElicitationResponse, ElicitationContentValue, ElicitationFormMode } from '@agentclientprotocol/sdk'
 import { ElicitationPropertySchema as Property, MultiSelectItems } from '@agentclientprotocol/sdk'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
+import { resolveEditorSupport } from '../ask-user/autocomplete'
 import type { Answer, OneQuestion } from '../ask-user/dialog'
 import { AskUserQuestionnaire, type QuestionnaireResult } from '../ask-user/questionnaire'
 import { abortable } from './connection'
@@ -37,6 +38,7 @@ export async function elicit(
 
     const questions = fields.map(({ key, field, choices }) => makeQuestion(key, field, choices))
     const optional = new Set(fields.flatMap(({ key }, i) => required.has(key) ? [] : [i]))
+    const editorSupport = resolveEditorSupport(ctx)
     const result = await abortable(() =>
       ctx.ui.custom<QuestionnaireResult>(
         (tui, theme, kb, done) =>
@@ -46,6 +48,7 @@ export async function elicit(
             kb,
             done,
             signal,
+            ...editorSupport,
             questions: questions.map((item) => item.question),
             review: { heading: title, optional, labels: fields.map(({ key, field }) => fieldLabel(key, field)) },
           }),

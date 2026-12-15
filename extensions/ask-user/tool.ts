@@ -2,6 +2,7 @@
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent'
 import { Type } from 'typebox'
 import { readExtensionConfig } from '../../lib/settings'
+import { resolveEditorSupport } from './autocomplete'
 import { AskUserQuestionnaire, type QuestionnaireResult } from './questionnaire'
 
 const singleQuestion = {
@@ -70,6 +71,7 @@ export const askUserTool: ToolDefinition<typeof parameters> = {
     }
 
     const firstQuestion = params.questions[0]!.question.split(/\r?\n/, 1)[0]?.trim() || 'Answer questions'
+    const editorSupport = resolveEditorSupport(ctx)
     const result = await ctx.ui.custom<QuestionnaireResult>(
       (tui, theme, kb, done) =>
         new AskUserQuestionnaire({
@@ -79,6 +81,7 @@ export const askUserTool: ToolDefinition<typeof parameters> = {
           done,
           questions: params.questions,
           placeholder: defaultPlaceholder(),
+          ...editorSupport,
           signal,
         }),
       { blocked: { kind: 'question', message: firstQuestion } },

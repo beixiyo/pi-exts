@@ -13,7 +13,7 @@
   <img alt="github" src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white" />
 </div>
 
-> 让 [Pi 编码代理](https://github.com/earendil-works/pi-coding-agent)更好看、更好用：带厂商配额的状态栏、`ask_user` 弹窗提问、`/yank` 选择复制、会话自动命名、句中命令补全，附带 Tokyo Night 主题
+> 让 [Pi 编码代理](https://github.com/earendil-works/pi-coding-agent)更好看、更好用：ACP 接入、带厂商配额的状态栏、Nerd Font 工具与代码块图标、`ask_user` 弹窗、`/yank` 复制、句中 `$` / `#` 补全与 Tokyo Night 主题
 
 ## 安装前后对比
 

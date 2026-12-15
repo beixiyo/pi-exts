@@ -13,7 +13,7 @@
   <img alt="github" src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white" />
 </div>
 
-> Polish & level up the [Pi coding agent](https://github.com/earendil-works/pi-coding-agent): a statusline with provider quotas, `ask_user` dialogs, a `/yank` picker, auto session naming, mid-sentence slash completion, and a bundled Tokyo Night theme.
+> Polish & level up the [Pi coding agent](https://github.com/earendil-works/pi-coding-agent) — ACP agents, a statusline with provider quotas, Nerd Font tool & code icons, `ask_user` dialogs, a `/yank` picker, `$` / `#` completion, and a Tokyo Night theme.
 
 ## Before / After
 

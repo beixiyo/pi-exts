@@ -1,6 +1,6 @@
 /** 多题问卷：统一管理题间导航、保留草稿、答案确认与取消/中止生命周期 */
 import type { Theme } from '@earendil-works/pi-coding-agent'
-import type { Component, Focusable, KeybindingsManager, TUI } from '@earendil-works/pi-tui'
+import type { AutocompleteProvider, Component, Focusable, KeybindingsManager, TUI } from '@earendil-works/pi-tui'
 import { Key, matchesKey, Text } from '@earendil-works/pi-tui'
 import { type Answer, AskUserSelectComponent, type OneQuestion } from './dialog'
 import { formatKeys } from './keys'
@@ -39,6 +39,12 @@ export class AskUserQuestionnaire implements Component, Focusable {
     if (dialog) dialog.focused = value && !this.closed
   }
 
+  /** 全屏模式下透传当前活动子题的视口输入捕获状态（如打开补全菜单时） */
+  get capturesViewportInput(): boolean {
+    const dialog = this.reviewDialog ?? this.dialogs[this.currentIndex]
+    return dialog?.capturesViewportInput ?? false
+  }
+
   /** Alt+左右专用于切题；普通左右键始终交给输入框 */
   handleInput(data: string): void {
     if (this.closed) return
@@ -48,6 +54,7 @@ export class AskUserQuestionnaire implements Component, Focusable {
       return
     }
     const dialog = this.dialogs[this.currentIndex]!
+    if (dialog.isEditingExternally) return
     if (!dialog.isPasting && this.config.review && matchesKey(data, Key.alt('d'))) {
       this.finish('declined')
       return
@@ -115,12 +122,27 @@ export class AskUserQuestionnaire implements Component, Focusable {
   }
 
   private createField(index: number, initialAnswer: Answer | undefined): AskUserSelectComponent {
-    const { tui, theme, kb, placeholder, questions, review } = this.config
+    const {
+      tui,
+      theme,
+      kb,
+      placeholder,
+      questions,
+      review,
+      autocompleteProvider,
+      autocompleteMaxVisible,
+      externalEditorCommand,
+      cwd,
+    } = this.config
     return new AskUserSelectComponent({
       tui,
       theme,
       kb,
       placeholder,
+      autocompleteProvider,
+      autocompleteMaxVisible,
+      externalEditorCommand,
+      cwd,
       question: { ...questions[index]!, initialAnswer },
       onSubmit: (answer) => this.confirm(index, answer),
       onCancel: () => this.cancelField(),
@@ -232,6 +254,10 @@ interface QuestionnaireOptions {
   kb: KeybindingsManager
   questions: OneQuestion[]
   placeholder?: string
+  autocompleteProvider?: AutocompleteProvider
+  autocompleteMaxVisible?: number
+  externalEditorCommand?: string
+  cwd?: string
   signal?: AbortSignal
   /** 启用最终审阅、显式拒绝和可选题跳过 */
   review?: { heading?: string; optional?: ReadonlySet<number>; labels?: string[] }
