@@ -57,7 +57,7 @@ pi -e ./pi-exts               # or try the working tree without saving
 
 ## Install only what you want
 
-This package ships 10 extensions. Pick exactly the ones you want — three ways:
+This package ships 11 extensions. Pick exactly the ones you want — three ways:
 
 **1. Interactive** — after installing, toggle each extension on/off in `pi config`.
 
@@ -98,6 +98,7 @@ This package ships 10 extensions. Pick exactly the ones you want — three ways:
 | `md-code-bg` | rendering | Colored background for markdown inline code |
 | `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
 | `tool-icons` | rendering | Nerd Font icons for Pi tool calls, MCP tools, and fenced code blocks |
+| `diff-highlight` | rendering | Syntax highlighting, full-bleed tinted rows, and word-level backgrounds for `edit` diffs |
 | `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
 
 All configuration lives in `~/.pi/agent/settings.json` and is **entirely optional** — every extension ships with sensible defaults.
@@ -344,6 +345,63 @@ Decorates native Pi tool headers, ACP tool cards, MCP tools (`mcp__*`), and assi
 {
   "toolIcons": {
     "enabled": true
+  }
+}
+```
+
+### Diff syntax highlighting
+
+<table>
+  <tr>
+    <th>Before — stock diff</th>
+    <th>After — <code>diff-highlight</code></th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-before.png" alt="stock pi diff" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-after.png" alt="pi with diff-highlight" width="420" /></td>
+  </tr>
+</table>
+
+Adds syntax highlighting and clean full-bleed diff shading to the built-in `edit` tool without replacing its execution logic:
+
+- **Neutral card background**: replaces the green `toolSuccessBg` card background with a neutral `toolPendingBg` surface (`cardBg` is configurable).
+- **Full-bleed rows + word-level tint**: added/removed lines span the full card width with subtle tinted backgrounds (`vv-git.nvim` dark defaults; auto-blended for light themes), with stronger word-level highlights on changed tokens — keeping syntax foreground colors intact.
+- **Hunk-aware & safe**: highlights old/new hunks separately to preserve multi-line comments and strings within each hunk, sanitizes embedded terminal escape sequences, preserves whitespace on wrap, and stays grapheme-safe for Emoji and combining characters.
+
+```jsonc
+// ~/.pi/agent/settings.json — all fields optional
+{
+  "diffHighlight": {
+    "enabled": true,
+    "appearance": "auto",          // "auto" | "dark" | "light"
+    "cardBg": "toolPendingBg",     // theme bg token | hex/oklch/okhsl | "native" | "transparent"
+    "fallbackBg": "transparent",   // "transparent" | "card" | theme bg token | color
+    "fullBleed": true,             // extend diff row background across horizontal padding
+    "dark": {
+      "addLine": "#323C33",
+      "delLine": "#2D1615",
+      "addWord": "#3E5633",
+      "delWord": "#621D21"
+    },
+    "light": {                     // optional explicit colors; otherwise mixed from theme bg
+      "lineMix": 0.12,
+      "wordMix": 0.28
+    },
+    "wordDiff": {
+      "enabled": true,
+      "minSimilarity": 0.25,       // skip word highlights on unrelated lines (0..1)
+      "maxTokens": 240,            // per-side LCS token budget (1..1000)
+      "pairing": "equal"           // "equal" | "none"
+    },
+    "tabWidth": 3,                 // tab expansion width (1..16)
+    "indentWrappedLines": true,
+    "syntax": {
+      "enabled": true,
+      "plainFg": "text",
+      "contextFg": "toolDiffContext",
+      "filenames": {},             // e.g. { ".myrc": "bash", "Dockerfile": false }
+      "extensions": {}             // e.g. { "mts": "typescript", "txt": false }
+    }
   }
 }
 ```

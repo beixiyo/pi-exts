@@ -57,7 +57,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ## 只启用部分扩展
 
-本包含 10 个扩展，三种方式精确控制启用哪些：
+本包含 11 个扩展，三种方式精确控制启用哪些：
 
 **1. 交互式** —— 安装后在 `pi config` 里逐个开关
 
@@ -98,6 +98,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 | `md-code-bg` | 渲染 | markdown 行内代码背景色 |
 | `acp` | `acp/*` 模型 | 在 Pi 中驱动 ACP v1 stdio agent，支持流式输出、权限审批和会话恢复 |
 | `tool-icons` | 渲染 | 为 Pi 原生工具、MCP 工具和代码块加 Nerd Font 图标 |
+| `diff-highlight` | 渲染 | 为 `edit` 工具的 diff 提供语法高亮、中性底色全宽行底与词级背景高亮 |
 
 所有配置都从 `~/.pi/agent/settings.json` 读取，**全部可省略**——每个扩展都有合理默认值
 
@@ -343,6 +344,63 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 {
   "toolIcons": {
     "enabled": true
+  }
+}
+```
+
+### Diff 语法高亮
+
+<table>
+  <tr>
+    <th>Before — 原生 diff</th>
+    <th>After — <code>diff-highlight</code></th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-before.png" alt="原生 pi diff" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-after.png" alt="安装 diff-highlight 后的 diff" width="420" /></td>
+  </tr>
+</table>
+
+为内置 `edit` 工具的 diff 展示层加上语法高亮与单层全宽着色（不接管工具执行逻辑）：
+
+- **中性卡片底色**：去掉原本绿底 `toolSuccessBg`，改用中性 `toolPendingBg`（可通过 `cardBg` 自定义或恢复原生）
+- **全宽单层行底 + 词级背景**：增/删行铺满卡片全宽，默认深色配色参照 `vv-git.nvim`（浅色主题自动混色），改动词叠一层稍深背景，完整保留语法高亮前景色
+- **按 hunk 高亮与安全边界**：旧/新片段分别整块高亮以保留块内多行注释和字符串状态；入口净化终端控制序列、折行保留空白、词级分词按完整字素切分不拆开 Emoji 与组合字符
+
+```jsonc
+// ~/.pi/agent/settings.json —— 全部字段可省略
+{
+  "diffHighlight": {
+    "enabled": true,
+    "appearance": "auto",          // "auto" | "dark" | "light"
+    "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
+    "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
+    "fullBleed": true,             // 增删行背景是否铺满左右 padding 全宽
+    "dark": {
+      "addLine": "#323C33",
+      "delLine": "#2D1615",
+      "addWord": "#3E5633",
+      "delWord": "#621D21"
+    },
+    "light": {                     // 可显式指定四色，省略时按比例混入主题底色
+      "lineMix": 0.12,
+      "wordMix": 0.28
+    },
+    "wordDiff": {
+      "enabled": true,
+      "minSimilarity": 0.25,       // 低于阈值时跳过词级高亮（0..1）
+      "maxTokens": 240,            // 单侧词级 LCS 预算上限（1..1000）
+      "pairing": "equal"           // "equal" | "none"
+    },
+    "tabWidth": 3,                 // Tab 展开空格数（1..16）
+    "indentWrappedLines": true,
+    "syntax": {
+      "enabled": true,
+      "plainFg": "text",
+      "contextFg": "toolDiffContext",
+      "filenames": {},             // 如 { ".myrc": "bash", "Dockerfile": false }
+      "extensions": {}             // 如 { "mts": "typescript", "txt": false }
+    }
   }
 }
 ```
