@@ -27,14 +27,16 @@ it.skipIf(process.platform === 'win32')('Pi -p 只转发本轮真实输入，不
   writeFileSync(
     join(dir, 'settings.json'),
     JSON.stringify({
-      acp: {
-        agents: {
-          fake: {
-            hooks: [{
-              events: ['agent_message_chunk'],
-              command: process.execPath,
-              args: ['-e', 'const fs = require(\'node:fs\'); fs.appendFileSync(process.argv[1], fs.readFileSync(0, \'utf8\'))', hookOutput],
-            }],
+      '@jl-org/pi-exts': {
+        acp: {
+          agents: {
+            fake: {
+              hooks: [{
+                events: ['agent_message_chunk'],
+                command: process.execPath,
+                args: ['-e', 'const fs = require(\'node:fs\'); fs.appendFileSync(process.argv[1], fs.readFileSync(0, \'utf8\'))', hookOutput],
+              }],
+            },
           },
         },
       },

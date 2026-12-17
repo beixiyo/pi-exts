@@ -1,11 +1,13 @@
 /**
  * slash-anywhere 配置读取与归一化
  *
- * ## 配置（~/.pi/agent/settings.json 的 slashAnywhere 键，可省略）
+ * ## 配置（~/.pi/agent/settings.json 的 "@jl-org/pi-exts".slashAnywhere 键，可省略）
  *   {
- *     "slashAnywhere": {
- *       "autoTriggerChars": ["$"],   // 句中自动弹层的触发符；/ 始终走 Tab 手动触发（配置 / 会被忽略）
- *       "autoSources": ["skill"]     // $ 自动触发通道补全什么：extension | prompt | skill 任意组合
+ *     "@jl-org/pi-exts": {
+ *       "slashAnywhere": {
+ *         "autoTriggerChars": ["$"],   // 句中自动弹层的触发符；/ 始终走 Tab 手动触发（配置 / 会被忽略）
+ *         "autoSources": ["skill"]     // $ 自动触发通道补全什么：extension | prompt | skill 任意组合
+ *       }
  *     }
  *   }
  */

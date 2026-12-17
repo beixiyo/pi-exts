@@ -170,7 +170,7 @@ describe('slash-anywhere getSuggestions', () => {
   })
 
   it('含子斜杠的触发符路径（~/Doc、$docs/）委还内置文件补全', async () => {
-    writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ slashAnywhere: { autoTriggerChars: ['$', '~'] } }))
+    writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ '@jl-org/pi-exts': { slashAnywhere: { autoTriggerChars: ['$', '~'] } } }))
     const { provider, builtin } = mountDefault()
 
     await provider.getSuggestions(['/model ~/Doc'], 0, 12, { signal: new AbortController().signal })
@@ -181,7 +181,7 @@ describe('slash-anywhere getSuggestions', () => {
   })
 
   it('配置 / 为触发符被忽略，行首命令名补全仍委内内置（回归：手动通道语义被劫持）', async () => {
-    writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ slashAnywhere: { autoTriggerChars: ['/', '$'] } }))
+    writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ '@jl-org/pi-exts': { slashAnywhere: { autoTriggerChars: ['/', '$'] } } }))
     const { provider, builtin } = mountDefault()
 
     await provider.getSuggestions(['/mode'], 0, 5, { signal: new AbortController().signal })

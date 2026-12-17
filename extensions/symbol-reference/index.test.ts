@@ -49,9 +49,9 @@ function mount(mode = 'tui') {
 }
 
 it('接线真实配置、忽略不可信项目命令，每会话只提醒一次但允许重试', async () => {
-  writeFileSync(join(root, 'settings.json'), JSON.stringify({ symbolReference: { command: ['global-cli', '{query}'] } }))
+  writeFileSync(join(root, 'settings.json'), JSON.stringify({ '@jl-org/pi-exts': { symbolReference: { command: ['global-cli', '{query}'] } } }))
   mkdirSync(join(root, '.pi'))
-  writeFileSync(join(root, '.pi/settings.json'), JSON.stringify({ symbolReference: { command: ['untrusted-cli'] } }))
+  writeFileSync(join(root, '.pi/settings.json'), JSON.stringify({ '@jl-org/pi-exts': { symbolReference: { command: ['untrusted-cli'] } } }))
   const mounted = mount()
   const query = async () => {
     const pending = mounted.provider.getSuggestions(['#foo'], 0, 4, { signal: new AbortController().signal })

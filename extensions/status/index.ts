@@ -4,10 +4,12 @@
  * 在聊天记录中追加一张持久卡片（appendEntry + 自定义渲染，不进 LLM 上下文）
  * 卡片渲染见 ./card.ts，元信息采集见 ./collect.ts
  *
- * ## 配置（~/.pi/agent/settings.json 的 statusCard 键，可省略）
+ * ## 配置（~/.pi/agent/settings.json 的 "@jl-org/pi-exts".statusCard 键，可省略）
  *   {
- *     "statusCard": {
- *       "copyToClipboard": true    // /status 时是否自动复制纯文本到剪贴板
+ *     "@jl-org/pi-exts": {
+ *       "statusCard": {
+ *         "copyToClipboard": true    // /status 时是否自动复制纯文本到剪贴板
+ *       }
  *     }
  *   }
  */

@@ -138,7 +138,7 @@ it('codemode 标题随原生结果更新，使用同一个图标的工具只占�
   try {
     const registerToolRenderer = vi.fn()
     const registerTool = vi.fn()
-    const pi = { registerToolRenderer, registerTool, registerMarkdownTransformer: vi.fn() } as unknown as ExtensionAPI
+    const pi = { on: vi.fn(), registerToolRenderer, registerTool, registerMarkdownTransformer: vi.fn() } as unknown as ExtensionAPI
     initTheme('dark')
     createCodemodeExtension()(pi)
     toolIcons(pi)

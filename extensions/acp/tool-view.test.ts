@@ -22,8 +22,8 @@ it('实时与归档默认只占一行，点击展开同一组工具，增量更�
     status: 'in_progress',
     rawInput: { token: 'never-save' },
   })
-  expect(live.render(90)).toHaveLength(1)
-  expect(visible(live)).toContain(' ACP · 1 tool · running · 󰆍 sh')
+  expect(live.render(90)).toHaveLength(3)
+  expect(visible(live)).toContain('▎  ◐ ACP · 1 tool · running · 󰆍 sh')
   click(live)
   expect(visible(live)).toContain('sh · Running')
   view.update({
@@ -42,7 +42,7 @@ it('实时与归档默认只占一行，点击展开同一组工具，增量更�
     status: 'failed',
     locations: [{ path: 'src/很长的文件路径.ts' }],
   })
-  expect(visible(live)).toContain(' ACP · 2 tools · 1 failed')
+  expect(visible(live)).toContain('▎  ✗ ACP · 2 tools · 1 failed')
   expect(visible(live)).toContain('sh · Done')
   expect(visible(live)).toContain(' Read · Failed')
 
@@ -59,16 +59,41 @@ it('实时与归档默认只占一行，点击展开同一组工具，增量更�
   const snapshot = view.take()
   expect(JSON.stringify(snapshot)).not.toMatch(/never-save|\\u001b/)
   const archive = renderToolSnapshot(snapshot, false, '.', theme)!
-  expect(archive.render(90)).toHaveLength(1)
-  expect(visible(archive)).toContain(' ACP · 2 tools · 1 failed')
+  expect(archive.render(90)).toHaveLength(3)
+  expect(visible(archive)).toContain('▎  ✗ ACP · 2 tools · 1 failed')
   click(archive)
   expect(visible(archive)).toContain('sh · Done')
   expect(visible(archive)).toContain('Read · Failed')
   click(archive)
-  expect(archive.render(90)).toHaveLength(1)
+  expect(archive.render(90)).toHaveLength(3)
   const expanded = renderToolSnapshot(snapshot, true, '.', theme)!
   expect(visible(expanded)).toContain('Hello')
   expect(expanded.render(20).every((line) => visibleWidth(line) <= 20)).toBe(true)
+})
+
+it('折叠条与展开清单使用全宽背景色齐边铺满，失败时切换错误底色', () => {
+  initTheme('dark', false)
+  const bgTheme = {
+    fg: (_color: string, text: string) => text,
+    bold: (text: string) => text,
+    getBgAnsi: (token: string) => token === 'toolErrorBg' ? '\x1b[48;2;51;32;42m' : token === 'selectedBg' ? '\x1b[48;2;49;50;68m' : '\x1b[48;2;34;34;54m',
+  } as unknown as Theme
+  const view = createAcpToolView()
+  view.update({ sessionUpdate: 'tool_call', toolCallId: '1', kind: 'read', title: 'a.ts', status: 'completed' })
+  view.update({ sessionUpdate: 'tool_call', toolCallId: '2', kind: 'execute', title: 'pnpm test', status: 'completed' })
+  const okGroup = renderToolSnapshot(view.snapshot(), true, '.', bgTheme)!
+  const okLines = okGroup.render(60)
+  expect(okLines[0]).toContain('\x1b[48;2;49;50;68m')
+  expect(okLines[1]).toContain('\x1b[48;2;49;50;68m')
+  expect(okLines[1]!.endsWith('\x1b[49m')).toBe(true)
+  expect(visibleWidth(okLines[1]!)).toBe(60)
+  expect(okLines[2]).toContain('\x1b[48;2;49;50;68m')
+  expect(okLines[3]).toContain('\x1b[48;2;34;34;54m')
+  expect(visibleWidth(okLines[3]!)).toBe(60)
+
+  view.update({ sessionUpdate: 'tool_call_update', toolCallId: '2', status: 'failed' })
+  const errGroup = renderToolSnapshot(view.take(), false, '.', bgTheme)!
+  expect(errGroup.render(60)[1]).toContain('\x1b[48;2;51;32;42m')
 })
 
 it('Shell 用语言或 GitHub 图标，快照仅保存命令分类', () => {
@@ -100,36 +125,36 @@ it('展开大量工具时限制高度，滚轮可看最后一条且标题仍能�
   initTheme('dark', false)
   const theme = { fg: (_color: string, text: string) => text } as Theme
   const view = createAcpToolView()
-  for (let i = 1; i <= 18; i++) {
+  for (let i = 1; i <= 25; i++) {
     view.update({ sessionUpdate: 'tool_call', toolCallId: String(i), kind: 'read', title: `File ${i} / end`, status: 'completed' })
   }
   let rows = 48
   let scrollable = true
   const group = renderToolSnapshot(view.take(), true, '.', theme, { terminalRows: () => rows, scrollable: () => scrollable })!
-  const event = { x: 2, y: 2, screenX: 2, screenY: 2, width: 90, height: 22, shift: false, alt: false, ctrl: false } as const
+  const event = { x: 2, y: 4, screenX: 2, screenY: 4, width: 90, height: 24, shift: false, alt: false, ctrl: false } as const
   const first = group.render(90)
-  expect(first).toHaveLength(22)
-  expect(stripTerminalSequences(first[0]!)).toContain(' ACP · 18 tools')
-  expect(first.slice(1).join('\n')).toContain('File 1 / end')
-  expect(first.slice(1).join('\n')).not.toContain('File 18 / end')
+  expect(first).toHaveLength(24)
+  expect(stripTerminalSequences(first[1]!)).toContain('▎  ✓ ACP · 25 tools')
+  expect(first.slice(3).join('\n')).toContain('File 1 / end')
+  expect(first.slice(3).join('\n')).not.toContain('File 25 / end')
   expect(group.handleMouse({ ...event, type: 'wheel', button: 'none', wheelDelta: 100 })?.handled).toBe(true)
   const last = group.render(90)
-  expect(last).toHaveLength(22)
-  expect(last[0]).toBe(first[0])
-  expect(last.slice(1).join('\n')).toContain('File 18 / end')
+  expect(last).toHaveLength(24)
+  expect(last[1]).toBe(first[1])
+  expect(last.slice(3).join('\n')).toContain('File 25 / end')
   expect(group.handleMouse({ ...event, type: 'wheel', button: 'none', wheelDelta: 1 })).toBeUndefined()
   rows = 25
   const resized = group.render(90)
-  expect(resized).toHaveLength(15)
-  expect(resized[0]).toBe(first[0])
-  group.handleMouse({ ...event, height: 15, type: 'wheel', button: 'none', wheelDelta: 100 })
-  expect(group.render(90).slice(1).join('\n')).toContain('File 18 / end')
+  expect(resized).toHaveLength(17)
+  expect(resized[1]).toBe(first[1])
+  group.handleMouse({ ...event, height: 17, type: 'wheel', button: 'none', wheelDelta: 100 })
+  expect(group.render(90).slice(3).join('\n')).toContain('File 25 / end')
   scrollable = false
   const regular = group.render(90).join('\n')
   expect(regular).toContain('File 1 / end')
-  expect(regular).toContain('File 18 / end')
+  expect(regular).toContain('File 25 / end')
   expect(regular).not.toContain('scroll for more')
-  group.handleMouse({ ...event, type: 'click', button: 'left', y: 0, screenY: 0 })
-  expect(group.render(90)).toHaveLength(1)
-  expect(stripTerminalSequences(group.render(90)[0]!)).toContain(' ACP · 18 tools')
+  group.handleMouse({ ...event, type: 'click', button: 'left', y: 1, screenY: 1 })
+  expect(group.render(90)).toHaveLength(3)
+  expect(stripTerminalSequences(group.render(90)[1]!)).toContain('▎  ✓ ACP · 25 tools')
 })

@@ -1,14 +1,16 @@
 /**
  * /yank 配置读取与归一化
  *
- * ## 配置（~/.pi/agent/settings.json 的 yank 键，整段可省略，省省即用默认值）
+ * ## 配置（~/.pi/agent/settings.json 的 "@jl-org/pi-exts".yank 键，整段可省略，缺省即用默认值）
  *   {
- *     "yank": {
- *       "maxTurns": 20,        // 最多展示的消息轮数（各角色独立计数）
- *       "maxUnits": 300,       // 列表项总数上限
- *       "previewWidth": 48,    // label 首行摘要的显示宽度（列）
- *       "maxVisible": 12,      // 选择器一次可见行数
- *       "defaultMode": "answers"   // answers | codes | questions
+ *     "@jl-org/pi-exts": {
+ *       "yank": {
+ *         "maxTurns": 20,        // 最多展示的消息轮数（各角色独立计数）
+ *         "maxUnits": 300,       // 列表项总数上限
+ *         "previewWidth": 48,    // label 首行摘要的显示宽度（列）
+ *         "maxVisible": 12,      // 选择器一次可见行数
+ *         "defaultMode": "answers"   // answers | codes | questions
+ *       }
  *     }
  *   }
  */

@@ -57,7 +57,7 @@ pi -e ./pi-exts               # or try the working tree without saving
 
 ## Install only what you want
 
-This package ships 11 extensions. Pick exactly the ones you want — three ways:
+This package ships 12 extensions. Pick exactly the ones you want — three ways:
 
 **1. Interactive** — after installing, toggle each extension on/off in `pi config`.
 
@@ -98,10 +98,11 @@ This package ships 11 extensions. Pick exactly the ones you want — three ways:
 | `md-code-bg` | rendering | Colored background for markdown inline code |
 | `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
 | `tool-icons` | rendering | Nerd Font icons for Pi tool calls, MCP tools, and fenced code blocks |
+| `tool-group` | rendering / `/tool-group` | Group consecutive tool & `codemode` calls between assistant text blocks with 3-level expand and auto-collapse after completion |
 | `diff-highlight` | rendering | Syntax highlighting, full-bleed tinted rows, and word-level backgrounds for `edit` diffs |
 | `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
 
-All configuration lives in `~/.pi/agent/settings.json` and is **entirely optional** — every extension ships with sensible defaults.
+All extension configuration lives under the top-level `"@jl-org/pi-exts"` key in `~/.pi/agent/settings.json` and is **entirely optional**
 
 ## Extensions
 
@@ -111,20 +112,22 @@ Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent
 
 ```jsonc
 {
-  "acp": {
-    "agents": {
-      "agy": {
-        "command": "agy",
-        "args": ["acp"],
-        "autoApproveTools": false, // Manual; true or "allow_once" approves each request once; "allow_always" selects Always allow
-        "env": {},                 // Optional: subprocess environment
-        "timeoutMs": 15000,       // Optional: per setup or resume request
-        "hooks": [
-          { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
-        ]
-        // Add "authMethod" if needed; otherwise use the CLI's existing login.
-      },
-      "opencode": { "command": "opencode", "args": ["acp"] }
+  "@jl-org/pi-exts": {
+    "acp": {
+      "agents": {
+        "agy": {
+          "command": "agy",
+          "args": ["acp"],
+          "autoApproveTools": false, // Manual; true or "allow_once" approves each request once; "allow_always" selects Always allow
+          "env": {},                 // Optional: subprocess environment
+          "timeoutMs": 15000,       // Optional: per setup or resume request
+          "hooks": [
+            { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
+          ]
+          // Add "authMethod" if needed; otherwise use the CLI's existing login.
+        },
+        "opencode": { "command": "opencode", "args": ["acp"] }
+      }
     }
   }
 }
@@ -172,8 +175,10 @@ The agent gets an `ask_user` tool for clarifying requirements and decisions befo
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "askUser": {
-    "placeholder": "Custom answer (empty = use selection)" // editor hint when the tool call omits one
+  "@jl-org/pi-exts": {
+    "askUser": {
+      "placeholder": "Custom answer (empty = use selection)" // editor hint when the tool call omits one
+    }
   }
 }
 ```
@@ -193,12 +198,14 @@ Pick content from the conversation and copy it — exactly as it was written.
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "yank": {
-    "maxTurns": 20,          // max turns listed per role
-    "maxUnits": 300,         // max list items in total
-    "previewWidth": 48,      // first-line preview width in columns
-    "maxVisible": 12,        // picker rows visible at once
-    "defaultMode": "answers" // answers | codes | questions
+  "@jl-org/pi-exts": {
+    "yank": {
+      "maxTurns": 20,          // max turns listed per role
+      "maxUnits": 300,         // max list items in total
+      "previewWidth": 48,      // first-line preview width in columns
+      "maxVisible": 12,        // picker rows visible at once
+      "defaultMode": "answers" // answers | codes | questions
+    }
   }
 }
 ```
@@ -210,10 +217,12 @@ Names the session automatically after the first turn settles, using a cheap mode
 ```jsonc
 // ~/.pi/agent/settings.json — optional; omit to follow pi's default model
 {
-  "autoRename": {
-    "model": "zai/glm-5.3-flash", // "provider/model" or "provider/model:thinking"
-    "thinkingLevel": "minimal", // off | minimal | low | medium | high | xhigh | max
-    "maxLen": 24                // max title length in characters
+  "@jl-org/pi-exts": {
+    "autoRename": {
+      "model": "zai/glm-5.3-flash", // "provider/model" or "provider/model:thinking"
+      "thinkingLevel": "minimal", // off | minimal | low | medium | high | xhigh | max
+      "maxLen": 24                // max title length in characters
+    }
   }
 }
 ```
@@ -228,8 +237,10 @@ Appends a persistent card to the transcript (not sent to the LLM) with session n
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "statusCard": {
-    "copyToClipboard": true // auto-copy the plain-text version when /status runs
+  "@jl-org/pi-exts": {
+    "statusCard": {
+      "copyToClipboard": true // auto-copy the plain-text version when /status runs
+    }
   }
 }
 ```
@@ -250,32 +261,34 @@ To debug a missing quota: start pi with `QUOTA_DEBUG=1` and check `/tmp/quota-de
 ```jsonc
 // ~/.pi/agent/settings.json — optional; this is the full default
 {
-  "statusline": {
-    "left": [
-      { "type": "model", "color": "#4aa5f0" },
-      { "type": "thinking", "color": "#c678dd" },
-      { "type": "branch", "color": "#98c379" }
-    ],
-    "right": [
-      { "type": "context", "color": "auto" },
-      { "type": "quota", "color": "auto" }
-    ],
-    "contextStyle": "pct-used",           // pct | pct-used | pct-total | used-total
-    "labels": {                            // built-in texts, override per locale
-      "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
-    },
-    "autoLevels": {                       // 'auto' coloring: normal is a palette cycled per segment; warn/danger are unified alert colors
-      "warnAt": 70, "dangerAt": 90,
-      "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"], "warn": "#e5c07b", "danger": "#c24038"
-    },
-    "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
-    "statusRow": { "enabled": true, "color": "muted" },  // dedicated extension-status row (footer line 2)
-    "hiddenStatusKeys": [],               // extension status keys to hide from the status row (none by default)
-    "quotaRefreshMs": 60000,              // quota refresh throttle
-    "badge": {                            // session-name badge on the input border
-      "enabled": true,
-      "bg": "#4aa5f0",                    // fg defaults to auto-contrast
-      "maxWidth": null                    // null = follow editor width
+  "@jl-org/pi-exts": {
+    "statusline": {
+      "left": [
+        { "type": "model", "color": "#4aa5f0" },
+        { "type": "thinking", "color": "#c678dd" },
+        { "type": "branch", "color": "#98c379" }
+      ],
+      "right": [
+        { "type": "context", "color": "auto" },
+        { "type": "quota", "color": "auto" }
+      ],
+      "contextStyle": "pct-used",           // pct | pct-used | pct-total | used-total
+      "labels": {                            // built-in texts, override per locale
+        "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
+      },
+      "autoLevels": {                       // 'auto' coloring: normal is a palette cycled per segment; warn/danger are unified alert colors
+        "warnAt": 70, "dangerAt": 90,
+        "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"], "warn": "#e5c07b", "danger": "#c24038"
+      },
+      "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
+      "statusRow": { "enabled": true, "color": "muted" },  // dedicated extension-status row (footer line 2)
+      "hiddenStatusKeys": [],               // extension status keys to hide from the status row (none by default)
+      "quotaRefreshMs": 60000,              // quota refresh throttle
+      "badge": {                            // session-name badge on the input border
+        "enabled": true,
+        "bg": "#4aa5f0",                    // fg defaults to auto-contrast
+        "maxWidth": null                    // null = follow editor width
+      }
     }
   }
 }
@@ -291,9 +304,11 @@ pi only offers command completion when `/` starts the line. This adds mid-senten
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "slashAnywhere": {
-    "autoTriggerChars": ["$"],    // single symbols that auto-trigger; '/' always works via Tab
-    "autoSources": ["skill"]     // what the "$" channel suggests: extension | prompt | skill, any combination
+  "@jl-org/pi-exts": {
+    "slashAnywhere": {
+      "autoTriggerChars": ["$"],    // single symbols that auto-trigger; '/' always works via Tab
+      "autoSources": ["skill"]     // what the "$" channel suggests: extension | prompt | skill, any combination
+    }
   }
 }
 ```
@@ -309,13 +324,15 @@ Uses the `vv-mcp` CLI from [vv-mcp.nvim](https://github.com/beixiyo/vv-mcp.nvim)
 
 ```json
 {
-  "symbolReference": {
-    "enabled": true,
-    "debounceMs": 80,
-    "timeoutMs": 30000,
-    "maxResults": 50,
-    "command": ["vv-mcp", "lsp", "--operation", "workspace_symbols", "--uri", "{cwd}", "--query", "{query}", "--output-format", "json", "--max-results", "{limit}"],
-    "insertTemplate": "#{name} {path}:{line}"
+  "@jl-org/pi-exts": {
+    "symbolReference": {
+      "enabled": true,
+      "debounceMs": 80,
+      "timeoutMs": 30000,
+      "maxResults": 50,
+      "command": ["vv-mcp", "lsp", "--operation", "workspace_symbols", "--uri", "{cwd}", "--query", "{query}", "--output-format", "json", "--max-results", "{limit}"],
+      "insertTemplate": "#{name} {path}:{line}"
+    }
   }
 }
 ```
@@ -343,8 +360,65 @@ Decorates native Pi tool headers, ACP tool cards, MCP tools (`mcp__*`), and assi
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "toolIcons": {
-    "enabled": true
+  "@jl-org/pi-exts": {
+    "toolIcons": {
+      "enabled": true
+    }
+  }
+}
+```
+
+### Tool & thinking grouping (`tool-group`)
+
+<table>
+  <tr>
+    <th>Before — stock timeline</th>
+    <th>After — <code>tool-group</code> (collapsed + level 2/3)</th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-before.png" alt="stock pi tool and thinking timeline" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-after.png" alt="pi with tool-group folding" width="420" /></td>
+  </tr>
+</table>
+
+Groups consecutive tool calls (including `edit`, `write`, `codemode`, and MCP tools) and thinking blocks in-place along the transcript timeline, starting a fresh section whenever non-empty assistant prose, a user message, or an error appears. Leaves `registerToolRenderer` untouched, so `tool-icons`, `diff-highlight`, and third-party renderers continue working unchanged:
+
+- **Three-level disclosure**: collapsed 1-line summary (with `vv-icons` glyphs, thought counts, and nested `codemode` counts) ↔ click summary for an interleaved 1-line list of thoughts and calls ↔ click any row to open its native Pi card or full thinking Markdown inline
+- **Live while running, folded when done**: shows active running calls and streaming thoughts live, then folds them automatically once finished; standalone thoughts above prose fold to a clickable 1-line bar and stay synced with `Ctrl+T`
+- **Keyboard & command**: `Ctrl+O` toggles expansion globally; `/tool-group toggle | expand | collapse | thinking | status` works without a mouse
+
+```jsonc
+// ~/.pi/agent/settings.json — all fields optional
+{
+  "@jl-org/pi-exts": {
+    "toolGroup": {
+      "enabled": true,
+      "defaultCollapsed": true,          // collapse settled groups to a 1-line summary
+      "runningBehavior": "show-running", // "show-running" | "expand-group" | "collapse"
+      "minGroupSize": 1,                 // consecutive calls needed to form a group (1..50; default 1 keeps single calls compact too)
+      "soloFoldTools": ["codemode"],     // tools that still fold alone when minGroupSize > 1
+      "alwaysVisibleTools": ["ask_user"],// tools kept ungrouped that split adjacent groups
+      "keepErrorsVisible": true,         // show 1-line error preview under collapsed groups
+      "foldThinking": true,              // fold thinking blocks (absorbed into tool groups or 1-line above prose)
+      "thinkingRunningBehavior": "show", // "show" (live while streaming, fold when done) | "collapse"
+      "absorbThinking": true,            // merge thinking from tool-only steps into their tool group
+      "showThinkingCount": true,         // show thought count in group summary headers
+      "showThinkingPreview": true,       // show summary preview text on collapsed thinking rows
+      "expandNativeOnMemberOpen": false, // also expand Pi's full output when opening level 3
+      "showIcons": true,                 // show vv-icons Nerd Font glyphs (defaults to toolIcons.enabled)
+      "showDuration": true,              // show elapsed duration on headers and rows
+      "showCodemodeChildren": true,      // surface nested codemode call counts
+      "maxSummaryItems": 5,              // max tool kinds shown on header (1..20)
+      "maxCodemodeSummaryItems": 4,      // max nested tool kinds shown in codemode summary (1..20)
+      "paddingY": 1,                     // vertical padding rows inside fold bars (0..3; default 1, matching Pi cards)
+      "colors": {                        // theme bg token | hex/oklch/okhsl | "transparent"
+        "headerBg": "selectedBg",        // collapsed / open header bar background
+        "errorHeaderBg": "toolErrorBg",  // header & preview background when calls failed
+        "listBg": "customMessageBg",     // level-2 expanded list drawer background
+        "thinkingBg": "customMessageBg"  // standalone thinking bar background
+      },
+      "commandName": "tool-group"        // slash command name; set false to disable
+    }
   }
 }
 ```
@@ -371,36 +445,38 @@ Adds syntax highlighting and clean full-bleed diff shading to the built-in `edit
 ```jsonc
 // ~/.pi/agent/settings.json — all fields optional
 {
-  "diffHighlight": {
-    "enabled": true,
-    "appearance": "auto",          // "auto" | "dark" | "light"
-    "cardBg": "toolPendingBg",     // theme bg token | hex/oklch/okhsl | "native" | "transparent"
-    "fallbackBg": "transparent",   // "transparent" | "card" | theme bg token | color
-    "fullBleed": true,             // extend diff row background across horizontal padding
-    "dark": {
-      "addLine": "#323C33",
-      "delLine": "#2D1615",
-      "addWord": "#3E5633",
-      "delWord": "#621D21"
-    },
-    "light": {                     // optional explicit colors; otherwise mixed from theme bg
-      "lineMix": 0.12,
-      "wordMix": 0.28
-    },
-    "wordDiff": {
+  "@jl-org/pi-exts": {
+    "diffHighlight": {
       "enabled": true,
-      "minSimilarity": 0.25,       // skip word highlights on unrelated lines (0..1)
-      "maxTokens": 240,            // per-side LCS token budget (1..1000)
-      "pairing": "equal"           // "equal" | "none"
-    },
-    "tabWidth": 3,                 // tab expansion width (1..16)
-    "indentWrappedLines": true,
-    "syntax": {
-      "enabled": true,
-      "plainFg": "text",
-      "contextFg": "toolDiffContext",
-      "filenames": {},             // e.g. { ".myrc": "bash", "Dockerfile": false }
-      "extensions": {}             // e.g. { "mts": "typescript", "txt": false }
+      "appearance": "auto",          // "auto" | "dark" | "light"
+      "cardBg": "toolPendingBg",     // theme bg token | hex/oklch/okhsl | "native" | "transparent"
+      "fallbackBg": "transparent",   // "transparent" | "card" | theme bg token | color
+      "fullBleed": true,             // extend diff row background across horizontal padding
+      "dark": {
+        "addLine": "#323C33",
+        "delLine": "#2D1615",
+        "addWord": "#3E5633",
+        "delWord": "#621D21"
+      },
+      "light": {                     // optional explicit colors; otherwise mixed from theme bg
+        "lineMix": 0.12,
+        "wordMix": 0.28
+      },
+      "wordDiff": {
+        "enabled": true,
+        "minSimilarity": 0.25,       // skip word highlights on unrelated lines (0..1)
+        "maxTokens": 240,            // per-side LCS token budget (1..1000)
+        "pairing": "equal"           // "equal" | "none"
+      },
+      "tabWidth": 3,                 // tab expansion width (1..16)
+      "indentWrappedLines": true,
+      "syntax": {
+        "enabled": true,
+        "plainFg": "text",
+        "contextFg": "toolDiffContext",
+        "filenames": {},             // e.g. { ".myrc": "bash", "Dockerfile": false }
+        "extensions": {}             // e.g. { "mts": "typescript", "txt": false }
+      }
     }
   }
 }
@@ -415,10 +491,12 @@ Renders markdown inline `` `code` `` with a colored background block. Fenced cod
 ```jsonc
 // ~/.pi/agent/settings.json — optional
 {
-  "mdCodeBg": {
-    "enabled": true,
-    "fg": "#42b3c2",   // text color
-    "bg": "#313244"    // background color
+  "@jl-org/pi-exts": {
+    "mdCodeBg": {
+      "enabled": true,
+      "fg": "#42b3c2",   // text color
+      "bg": "#313244"    // background color
+    }
   }
 }
 ```
@@ -442,7 +520,7 @@ Don't want it? Use `pi config` or filter it out:
 
 ## Configuration scope
 
-Settings are read from `~/.pi/agent/settings.json` (global) merged with `<project>/.pi/settings.json` (project top-level keys override). After editing, run `/reload` or restart pi. Invalid values fall back to defaults — a broken config never breaks the footer or commands.
+All extension settings live under the top-level `"@jl-org/pi-exts"` key in `~/.pi/agent/settings.json` (global) and `<project>/.pi/settings.json` (merged per second-level extension key, so overriding one extension in a project does not wipe other global extension configs). After editing, run `/reload` or restart pi. Invalid values fall back to defaults — a broken config never breaks the footer or commands.
 
 ## Privacy & security
 

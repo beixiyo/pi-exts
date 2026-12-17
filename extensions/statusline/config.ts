@@ -1,7 +1,7 @@
 /**
  * Statusline 配置：类型、默认值与归一化（非法项丢弃/降级并回退默认，绝不抛错）
  *
- * ## 配置（~/.pi/agent/settings.json 的 statusline 键，整段可省略）
+ * ## 配置（~/.pi/agent/settings.json 的 "@jl-org/pi-exts".statusline 键，整段可省略）
  * - left / right：主行段落声明数组，按序渲染；删一项即隐藏该段，换序即调整显示顺序；
  *   某段无数据（如不在 git 仓库、未命名会话）时自动跳过；right 的 quota 段会
  *   动态展开为各厂商有数据的配额段；窄终端时 right 从数组尾部开始逐段丢弃

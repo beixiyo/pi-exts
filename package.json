@@ -1,6 +1,6 @@
 {
   "name": "@jl-org/pi-exts",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "description": "Polish & level up the Pi coding agent — ACP agents, quota statusline, Nerd Font icons, ask_user dialogs, /yank, & Tokyo Night theme.",
   "type": "module",
   "license": "MIT",

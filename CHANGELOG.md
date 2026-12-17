@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0 - 2026-12-16
+
+### 破坏性变更(BREAKING)
+
+- **配置命名空间隔离 / Scoped Settings Namespace**：所有配置统一迁移至 `settings.json` 顶级键 `"@jl-org/pi-exts"` 下，不再读取旧顶层键（All extension settings have moved under the top-level `"@jl-org/pi-exts"` key in `settings.json`; legacy top-level keys are no longer read.）
+
+### 新增
+
+- **工具与思考分组折叠（`tool-group`）**：按对话正文分段合并连续工具（含 `codemode`）与思考过程；支持三层展开（全宽底色汇总条 / 1 行清单 / 原生卡片）、运行中显示跑完自动折叠、失败摘要直达、`Ctrl+O`/`Ctrl+T` 联动与 `/tool-group` 命令，通过 `settings.json` 的 `"@jl-org/pi-exts".toolGroup` 配置
+
+### 变更
+
+- **ACP 折叠样式统一**：复用共享折叠条样式
+
+### 修复
+
+- **`md-code-bg`**：按消息表面恢复主题前景/背景色，修复用户消息中行内代码后背景断层与文字变色
+
 ## 0.8.0 - 2026-12-15
 
 ### 新增

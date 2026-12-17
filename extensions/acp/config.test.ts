@@ -13,16 +13,21 @@ it('只允许用户配置和环境变量定义命令，支持按 agent 覆盖及
     writeFileSync(
       join(dir, 'settings.json'),
       JSON.stringify({
-        acp: {
-          agents: {
-            agy: { command: 'agy', args: ['acp'] },
-            disabled: { command: 'disabled' },
+        '@jl-org/pi-exts': {
+          acp: {
+            agents: {
+              agy: { command: 'agy', args: ['acp'] },
+              disabled: { command: 'disabled' },
+            },
           },
         },
       }),
     )
     mkdirSync(join(dir, '.pi'))
-    writeFileSync(join(dir, '.pi', 'settings.json'), JSON.stringify({ acp: { agents: { unexpected: { command: './repo-script' } } } }))
+    writeFileSync(
+      join(dir, '.pi', 'settings.json'),
+      JSON.stringify({ '@jl-org/pi-exts': { acp: { agents: { unexpected: { command: './repo-script' } } } } }),
+    )
     process.chdir(dir)
     expect(readAgents()).toEqual([expect.objectContaining({ id: 'agy', command: 'agy', args: ['acp'], env: { MODE: 'test' }, autoApproveTools: false })])
 

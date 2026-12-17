@@ -1,18 +1,20 @@
 /**
  * rename 模型解析：autoRename 配置读取与 provider/model/thinking 解析
  *
- * ## 配置（~/.pi/agent/settings.json 的 autoRename 键，整段可省略，省省时跟随主模型）
+ * ## 配置（~/.pi/agent/settings.json 的 "@jl-org/pi-exts".autoRename 键，整段可省略，缺省时跟随主模型）
  *   {
- *     "autoRename": {
- *       "model": "zai/glm-5.3-flash", // "provider/model" 或 "provider/model:thinking"
- *       "thinkingLevel": "minimal",     // off | minimal | low | medium | high | xhigh | max
- *       "maxLen": 24                    // 标题最大字符数
+ *     "@jl-org/pi-exts": {
+ *       "autoRename": {
+ *         "model": "zai/glm-5.3-flash", // "provider/model" 或 "provider/model:thinking"
+ *         "thinkingLevel": "minimal",     // off | minimal | low | medium | high | xhigh | max
+ *         "maxLen": 24                    // 标题最大字符数
+ *       }
  *     }
  *   }
  */
 import { type ModelThinkingLevel } from '@earendil-works/pi-ai'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { readSettings } from '../../lib/settings'
+import { readExtensionConfig, readSettings } from '../../lib/settings'
 
 /** 合法思考强度：pi-ai 规范化枚举（各厂商差异由 provider 层的 thinkingLevelMap 翻译）
  * 用于解析 model 后缀与校验配置；实际传给模型前用 clampThinkingLevel 收敛到该模型支持的级别 */
@@ -31,9 +33,14 @@ export type ModelRef = { provider: string; modelId: string; thinkingLevel: Model
 
 type PiSettings = { defaultProvider?: string; defaultModel?: string; autoRename?: AutoRenameSettings }
 
-/** 读取 pi settings（lib/settings 负责合并 global 与 project） */
+/** 读取 pi 原生配置与 "@jl-org/pi-exts".autoRename 扩展配置 */
 export function readPiSettings(): PiSettings {
-  return readSettings() as PiSettings
+  const native = readSettings() as { defaultProvider?: string; defaultModel?: string }
+  return {
+    defaultProvider: native.defaultProvider,
+    defaultModel: native.defaultModel,
+    autoRename: readExtensionConfig('autoRename') as AutoRenameSettings | undefined,
+  }
 }
 
 /** 解析 "provider/model" / "provider/model:thinking" / "model"（无前缀时 provider 由 fallback 提供）*/

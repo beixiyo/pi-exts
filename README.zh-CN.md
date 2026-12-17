@@ -57,7 +57,7 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ## 只启用部分扩展
 
-本包含 11 个扩展，三种方式精确控制启用哪些：
+本包含 12 个扩展，三种方式精确控制启用哪些：
 
 **1. 交互式** —— 安装后在 `pi config` 里逐个开关
 
@@ -98,9 +98,10 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 | `md-code-bg` | 渲染 | markdown 行内代码背景色 |
 | `acp` | `acp/*` 模型 | 在 Pi 中驱动 ACP v1 stdio agent，支持流式输出、权限审批和会话恢复 |
 | `tool-icons` | 渲染 | 为 Pi 原生工具、MCP 工具和代码块加 Nerd Font 图标 |
+| `tool-group` | 渲染 / `/tool-group` | 按对话正文分段合并工具调用与 `codemode`，三层展开、运行中显示、跑完自动折叠 |
 | `diff-highlight` | 渲染 | 为 `edit` 工具的 diff 提供语法高亮、中性底色全宽行底与词级背景高亮 |
 
-所有配置都从 `~/.pi/agent/settings.json` 读取，**全部可省略**——每个扩展都有合理默认值
+所有配置统一放在 `~/.pi/agent/settings.json` 的 `"@jl-org/pi-exts"` 顶级对象下，**全部可省略**
 
 ## 各扩展说明
 
@@ -110,20 +111,22 @@ pi -e ./pi-exts               # 或临时试跑工作区，不落盘
 
 ```jsonc
 {
-  "acp": {
-    "agents": {
-      "agy": {
-        "command": "agy",
-        "args": ["acp"],
-        "autoApproveTools": false, // false 手动；true 或 "allow_once" 每次选仅本次允许；"allow_always" 始终允许
-        "env": {},                 // 可选：子进程环境变量
-        "timeoutMs": 15000, // 可选：单个设置或恢复请求的超时（毫秒）
-        "hooks": [
-          { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
-        ]
-        // 如需指定认证方式，添加 "authMethod"；默认沿用 CLI 登录
-      },
-      "opencode": { "command": "opencode", "args": ["acp"] }
+  "@jl-org/pi-exts": {
+    "acp": {
+      "agents": {
+        "agy": {
+          "command": "agy",
+          "args": ["acp"],
+          "autoApproveTools": false, // false 手动；true 或 "allow_once" 每次选仅本次允许；"allow_always" 始终允许
+          "env": {},                 // 可选：子进程环境变量
+          "timeoutMs": 15000, // 可选：单个设置或恢复请求的超时（毫秒）
+          "hooks": [
+            { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
+          ]
+          // 如需指定认证方式，添加 "authMethod"；默认沿用 CLI 登录
+        },
+        "opencode": { "command": "opencode", "args": ["acp"] }
+      }
     }
   }
 }
@@ -171,8 +174,10 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "askUser": {
-    "placeholder": "Custom answer (empty = use selection)" // 工具调用未带 placeholder 时编辑器上方的提示
+  "@jl-org/pi-exts": {
+    "askUser": {
+      "placeholder": "Custom answer (empty = use selection)" // 工具调用未带 placeholder 时编辑器上方的提示
+    }
   }
 }
 ```
@@ -192,12 +197,14 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "yank": {
-    "maxTurns": 20,          // 最多展示的消息轮数（各角色独立计数）
-    "maxUnits": 300,         // 列表项总数上限
-    "previewWidth": 48,      // 首行摘要显示宽度（列）
-    "maxVisible": 12,        // 选择器一次可见行数
-    "defaultMode": "answers" // answers | codes | questions
+  "@jl-org/pi-exts": {
+    "yank": {
+      "maxTurns": 20,          // 最多展示的消息轮数（各角色独立计数）
+      "maxUnits": 300,         // 列表项总数上限
+      "previewWidth": 48,      // 首行摘要显示宽度（列）
+      "maxVisible": 12,        // 选择器一次可见行数
+      "defaultMode": "answers" // answers | codes | questions
+    }
   }
 }
 ```
@@ -209,10 +216,12 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略；缺省跟随 pi 默认模型
 {
-  "autoRename": {
-    "model": "zai/glm-5.3-flash", // "provider/model" 或 "provider/model:thinking"
-    "thinkingLevel": "minimal", // off | minimal | low | medium | high | xhigh | max
-    "maxLen": 24                // 标题最大字符数
+  "@jl-org/pi-exts": {
+    "autoRename": {
+      "model": "zai/glm-5.3-flash", // "provider/model" 或 "provider/model:thinking"
+      "thinkingLevel": "minimal", // off | minimal | low | medium | high | xhigh | max
+      "maxLen": 24                // 标题最大字符数
+    }
   }
 }
 ```
@@ -227,8 +236,10 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "statusCard": {
-    "copyToClipboard": true // /status 时自动复制等价纯文本
+  "@jl-org/pi-exts": {
+    "statusCard": {
+      "copyToClipboard": true // /status 时自动复制等价纯文本
+    }
   }
 }
 ```
@@ -249,32 +260,34 @@ agent 获得一个 `ask_user` 工具：遇到需求、行为、范围、偏好�
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略；以下即完整默认值
 {
-  "statusline": {
-    "left": [
-      { "type": "model", "color": "#4aa5f0" },
-      { "type": "thinking", "color": "#c678dd" },
-      { "type": "branch", "color": "#98c379" }
-    ],
-    "right": [
-      { "type": "context", "color": "auto" },
-      { "type": "quota", "color": "auto" }
-    ],
-    "contextStyle": "pct-used",           // pct | pct-used | pct-total | used-total
-    "labels": {                            // 内置文案，可按语言覆盖
-      "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
-    },
-    "autoLevels": {                       // 'auto' 变色：normal 为色板按段轮换，warn/danger 统一警报色
-      "warnAt": 70, "dangerAt": 90,
-      "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"], "warn": "#e5c07b", "danger": "#c24038"
-    },
-    "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
-    "statusRow": { "enabled": true, "color": "muted" },  // 扩展状态独立行（footer 第二行）
-    "hiddenStatusKeys": [],               // statusRow 要隐藏的扩展状态键（默认不隐藏）
-    "quotaRefreshMs": 60000,              // 配额刷新节流（毫秒）
-    "badge": {                            // 输入框边框的会话名徽标
-      "enabled": true,
-      "bg": "#4aa5f0",                    // fg 缺省按背景亮度自动取对比色
-      "maxWidth": null                    // null = 跟随编辑器宽度
+  "@jl-org/pi-exts": {
+    "statusline": {
+      "left": [
+        { "type": "model", "color": "#4aa5f0" },
+        { "type": "thinking", "color": "#c678dd" },
+        { "type": "branch", "color": "#98c379" }
+      ],
+      "right": [
+        { "type": "context", "color": "auto" },
+        { "type": "quota", "color": "auto" }
+      ],
+      "contextStyle": "pct-used",           // pct | pct-used | pct-total | used-total
+      "labels": {                            // 内置文案，可按语言覆盖
+        "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
+      },
+      "autoLevels": {                       // 'auto' 变色：normal 为色板按段轮换，warn/danger 统一警报色
+        "warnAt": 70, "dangerAt": 90,
+        "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"], "warn": "#e5c07b", "danger": "#c24038"
+      },
+      "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
+      "statusRow": { "enabled": true, "color": "muted" },  // 扩展状态独立行（footer 第二行）
+      "hiddenStatusKeys": [],               // statusRow 要隐藏的扩展状态键（默认不隐藏）
+      "quotaRefreshMs": 60000,              // 配额刷新节流（毫秒）
+      "badge": {                            // 输入框边框的会话名徽标
+        "enabled": true,
+        "bg": "#4aa5f0",                    // fg 缺省按背景亮度自动取对比色
+        "maxWidth": null                    // null = 跟随编辑器宽度
+      }
     }
   }
 }
@@ -290,9 +303,11 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "slashAnywhere": {
-    "autoTriggerChars": ["$"],   // 自动触发符（单个符号）；/ 始终走 Tab 手动触发
-    "autoSources": ["skill"]    // $ 通道补全什么：extension | prompt | skill 任意组合
+  "@jl-org/pi-exts": {
+    "slashAnywhere": {
+      "autoTriggerChars": ["$"],   // 自动触发符（单个符号）；/ 始终走 Tab 手动触发
+      "autoSources": ["skill"]    // $ 通道补全什么：extension | prompt | skill 任意组合
+    }
   }
 }
 ```
@@ -308,13 +323,15 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 
 ```json
 {
-  "symbolReference": {
-    "enabled": true,
-    "debounceMs": 80,
-    "timeoutMs": 30000,
-    "maxResults": 50,
-    "command": ["vv-mcp", "lsp", "--operation", "workspace_symbols", "--uri", "{cwd}", "--query", "{query}", "--output-format", "json", "--max-results", "{limit}"],
-    "insertTemplate": "#{name} {path}:{line}"
+  "@jl-org/pi-exts": {
+    "symbolReference": {
+      "enabled": true,
+      "debounceMs": 80,
+      "timeoutMs": 30000,
+      "maxResults": 50,
+      "command": ["vv-mcp", "lsp", "--operation", "workspace_symbols", "--uri", "{cwd}", "--query", "{query}", "--output-format", "json", "--max-results", "{limit}"],
+      "insertTemplate": "#{name} {path}:{line}"
+    }
   }
 }
 ```
@@ -342,8 +359,65 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "toolIcons": {
-    "enabled": true
+  "@jl-org/pi-exts": {
+    "toolIcons": {
+      "enabled": true
+    }
+  }
+}
+```
+
+### 工具与思考分组折叠（tool-group）
+
+<table>
+  <tr>
+    <th>Before — 原生展开</th>
+    <th>After — <code>tool-group</code>（折叠 + 展开第 2/3 层）</th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-before.png" alt="原生 pi 工具与思考平铺" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-after.png" alt="安装 tool-group 后的分组折叠效果" width="420" /></td>
+  </tr>
+</table>
+
+把连续的工具调用（含 `edit` / `write` / `codemode` / MCP 等）和思考过程按时间线原地合并折叠，中间一旦出现非空助手回答文字、用户消息或错误提示即自动断开新开区域；不改动单个工具的 `registerToolRenderer` 链，与 `tool-icons`、`diff-highlight` 及第三方扩展零冲突：
+
+- **三层交互**：折叠态 1 行汇总（含思考计数、穿透 `codemode` 子调用计数与 `vv-icons` 图标）↔ 点击汇总行展开按时间顺序交错的每条 1 行清单 ↔ 点击某一行原地展开该工具原生卡片或完整思考正文
+- **运行中显示，跑完自动折起**：工具默认露出正在运行中的条目、跑完自动收进汇总行；思考过程流式输出时实时显示，思考结束或正文出现后自动折成 1 行（点击原地展开/收起，并与 `Ctrl+T` 联动）
+- **键盘与命令**：`Ctrl+O` 沿用 Pi 全局展开/收起语义；内置 `/tool-group toggle | expand | collapse | thinking | status`
+
+```jsonc
+// ~/.pi/agent/settings.json —— 全部字段可省略
+{
+  "@jl-org/pi-exts": {
+    "toolGroup": {
+      "enabled": true,
+      "defaultCollapsed": true,          // 运行完成后默认折叠为 1 行汇总
+      "runningBehavior": "show-running", // "show-running" | "expand-group" | "collapse"
+      "minGroupSize": 1,                 // 连续 >= N 条合并成组（1..50；默认 1 让单条工具也紧凑折叠）
+      "soloFoldTools": ["codemode"],     // 当 minGroupSize > 1 时，仍单独折叠的工具名列表
+      "alwaysVisibleTools": ["ask_user"],// 永不进组、保持原样并切开前后分组的工具名列表
+      "keepErrorsVisible": true,         // 折叠态下是否保留失败条目的单行错误摘要
+      "foldThinking": true,              // 是否折叠思考过程（纯工具步骤合进组，独立思考原地折为 1 行）
+      "thinkingRunningBehavior": "show", // "show"（思考中实时显示，结束即折）| "collapse"（思考中也折为 1 行）
+      "absorbThinking": true,            // 纯工具步骤里的思考是否合并进所属工具组（避免切碎工具组）
+      "showThinkingCount": true,         // 工具组汇总行是否显示思考次数（如 3 thoughts）
+      "showThinkingPreview": true,       // 思考折叠行是否显示摘要预览文本
+      "expandNativeOnMemberOpen": false, // 点开第 3 层原生卡片时是否同时展开 Pi 全量输出
+      "showIcons": true,                 // 是否显示 vv-icons 图标（未配置时继承 toolIcons.enabled）
+      "showDuration": true,              // 汇总行与清单行是否显示耗时
+      "showCodemodeChildren": true,      // 是否穿透显示 codemode 内部子调用计数
+      "maxSummaryItems": 5,              // 汇总行最多展示几种工具计数（1..20）
+      "maxCodemodeSummaryItems": 4,      // codemode 括号内最多展示几种子工具计数（1..20）
+      "paddingY": 1,                     // 折叠条上下内边距行数（0..3；默认 1，与 Pi 消息卡片一致）
+      "colors": {                        // 支持主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "transparent"
+        "headerBg": "selectedBg",        // 正常/运行态折叠条背景
+        "errorHeaderBg": "toolErrorBg",  // 有失败时的折叠条与错误摘要背景
+        "listBg": "customMessageBg",     // 第 2 层展开清单抽屉背景
+        "thinkingBg": "customMessageBg"  // 独立思考折叠条背景
+      },
+      "commandName": "tool-group"        // 斜杠命令名；设为 false 不注册命令
+    }
   }
 }
 ```
@@ -370,36 +444,38 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
 ```jsonc
 // ~/.pi/agent/settings.json —— 全部字段可省略
 {
-  "diffHighlight": {
-    "enabled": true,
-    "appearance": "auto",          // "auto" | "dark" | "light"
-    "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
-    "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
-    "fullBleed": true,             // 增删行背景是否铺满左右 padding 全宽
-    "dark": {
-      "addLine": "#323C33",
-      "delLine": "#2D1615",
-      "addWord": "#3E5633",
-      "delWord": "#621D21"
-    },
-    "light": {                     // 可显式指定四色，省略时按比例混入主题底色
-      "lineMix": 0.12,
-      "wordMix": 0.28
-    },
-    "wordDiff": {
+  "@jl-org/pi-exts": {
+    "diffHighlight": {
       "enabled": true,
-      "minSimilarity": 0.25,       // 低于阈值时跳过词级高亮（0..1）
-      "maxTokens": 240,            // 单侧词级 LCS 预算上限（1..1000）
-      "pairing": "equal"           // "equal" | "none"
-    },
-    "tabWidth": 3,                 // Tab 展开空格数（1..16）
-    "indentWrappedLines": true,
-    "syntax": {
-      "enabled": true,
-      "plainFg": "text",
-      "contextFg": "toolDiffContext",
-      "filenames": {},             // 如 { ".myrc": "bash", "Dockerfile": false }
-      "extensions": {}             // 如 { "mts": "typescript", "txt": false }
+      "appearance": "auto",          // "auto" | "dark" | "light"
+      "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
+      "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
+      "fullBleed": true,             // 增删行背景是否铺满左右 padding 全宽
+      "dark": {
+        "addLine": "#323C33",
+        "delLine": "#2D1615",
+        "addWord": "#3E5633",
+        "delWord": "#621D21"
+      },
+      "light": {                     // 可显式指定四色，省略时按比例混入主题底色
+        "lineMix": 0.12,
+        "wordMix": 0.28
+      },
+      "wordDiff": {
+        "enabled": true,
+        "minSimilarity": 0.25,       // 低于阈值时跳过词级高亮（0..1）
+        "maxTokens": 240,            // 单侧词级 LCS 预算上限（1..1000）
+        "pairing": "equal"           // "equal" | "none"
+      },
+      "tabWidth": 3,                 // Tab 展开空格数（1..16）
+      "indentWrappedLines": true,
+      "syntax": {
+        "enabled": true,
+        "plainFg": "text",
+        "contextFg": "toolDiffContext",
+        "filenames": {},             // 如 { ".myrc": "bash", "Dockerfile": false }
+        "extensions": {}             // 如 { "mts": "typescript", "txt": false }
+      }
     }
   }
 }
@@ -414,10 +490,12 @@ markdown 行内 `` `代码` `` 以背景色渲染。fenced 代码块不受影响
 ```jsonc
 // ~/.pi/agent/settings.json —— 可省略
 {
-  "mdCodeBg": {
-    "enabled": true,
-    "fg": "#42b3c2",   // 前景色
-    "bg": "#313244"    // 背景色
+  "@jl-org/pi-exts": {
+    "mdCodeBg": {
+      "enabled": true,
+      "fg": "#42b3c2",   // 前景色
+      "bg": "#313244"    // 背景色
+    }
   }
 }
 ```
@@ -441,7 +519,7 @@ markdown 行内 `` `代码` `` 以背景色渲染。fenced 代码块不受影响
 
 ## 配置作用域
 
-配置从 `~/.pi/agent/settings.json`（全局）与 `<项目>/.pi/settings.json`（项目顶层键覆盖全局）合并读取。修改后 `/reload` 或重启 pi 生效。非法值回退默认值——写错配置不会弄坏状态栏或命令
+所有扩展配置均位于 `settings.json` 的顶级键 `"@jl-org/pi-exts"` 下，从 `~/.pi/agent/settings.json`（全局）与 `<项目>/.pi/settings.json` 按二级扩展键合并读取（项目级仅覆盖同名扩展对象，不会冲掉全局的其他扩展配置）。修改后 `/reload` 或重启 pi 生效。非法值回退默认值——写错配置不会弄坏状态栏或命令
 
 ## 隐私与安全
 

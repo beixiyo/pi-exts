@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 function settings(path: string, value: unknown) {
-  writeFileSync(path, JSON.stringify({ symbolReference: value }))
+  writeFileSync(path, JSON.stringify({ '@jl-org/pi-exts': { symbolReference: value } }))
 }
 
 describe('符号补全 JSON 配置', () => {

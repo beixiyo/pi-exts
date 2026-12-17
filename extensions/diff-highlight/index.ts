@@ -6,7 +6,7 @@
  * - diff 增/删行默认参照 vv-git.nvim 配色铺满整行全宽（深/浅色、混合比、外层底色、词级对比、Tab 宽度、语言映射均可配置）
  * - 兼容 renderShell: 'self' 及 tool-icons（无论两者加载顺序如何）
  *
- * 完整配置项与默认值见 ./config.ts（读取 ~/.pi/agent/settings.json 或 <cwd>/.pi/settings.json 的 diffHighlight 键）
+ * 完整配置项与默认值见 ./config.ts（读取 ~/.pi/agent/settings.json 或 <cwd>/.pi/settings.json 的 "@jl-org/pi-exts".diffHighlight 键）
  */
 import type { EditToolDetails, ExtensionAPI, Theme, ToolRenderers } from '@earendil-works/pi-coding-agent'
 import { Box, type Component, Spacer, Text } from '@earendil-works/pi-tui'

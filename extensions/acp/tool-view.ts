@@ -1,6 +1,18 @@
 import type { SessionUpdate, ToolCallStatus, ToolKind } from '@agentclientprotocol/sdk'
-import { type Theme, ToolExecutionComponent, type ToolRenderResultOptions } from '@earendil-works/pi-coding-agent'
-import { Container, MouseRegion, Text, truncateToWidth, type TUI, type TuiMouseEvent } from '@earendil-works/pi-tui'
+import type { Theme } from '@earendil-works/pi-coding-agent'
+import { Container, MouseRegion, truncateToWidth, type TuiMouseEvent, visibleWidth } from '@earendil-works/pi-tui'
+import {
+  type BgSpec,
+  foldChevron,
+  foldHeaderAccent,
+  foldHeaderRail,
+  foldListRail,
+  foldStatusGlyph,
+  type FoldStatus,
+  paintFullWidthBar,
+  paintPaddedFoldBar,
+  resolveBgAnsi,
+} from '../../lib/fold-bar'
 import { type CommandIconKey, commandIconKey, paintToolIcon, toolCommand, toolIcon } from '../../lib/tool-icons'
 
 /** 只显示在 Pi 时间线，不作为对话消息发送给模型 */
@@ -12,7 +24,11 @@ export const ACP_TOOLS_LIVE_ENTRY = 'pi-acp-tools-live-v1'
 const MAX_CARDS = 40
 const MAX_TOOL_BODY_ROWS = 20
 const TOOL_BODY_HEIGHT_RATIO = 0.6
-const chevron = { open: '', closed: '' }
+const MAX_BREAKDOWN_KINDS = 4
+
+const HEADER_BG: BgSpec = { kind: 'token', token: 'selectedBg' }
+const ERROR_HEADER_BG: BgSpec = { kind: 'token', token: 'toolErrorBg' }
+const LIST_BG: BgSpec = { kind: 'token', token: 'customMessageBg' }
 
 const kinds: Record<ToolKind, string> = {
   execute: 'sh',
@@ -140,13 +156,10 @@ export function renderLiveTools(
   }
 }
 
-// EntryRenderer 没有 TUI 句柄。此处只调用组件渲染方法；点击由宿主安排刷新，不创建第二个 TUI
-const renderOnlyTui = { requestRender() {} } as TUI
-
-/** 借用 Pi 原生工具卡壳和展开状态，不注册工具，也不构造工具消息 */
-export function renderToolSnapshot(data: ToolSnapshot | undefined, expanded: boolean, cwd: string, theme: Theme, options: ToolRenderOptions = {}) {
+/** 与 tool-group 统一的三层折叠视图，不注册工具，也不构造工具消息 */
+export function renderToolSnapshot(data: ToolSnapshot | undefined, expanded: boolean, _cwd: string, theme: Theme, options: ToolRenderOptions = {}) {
   if (!data || !Array.isArray(data.cards) || !data.cards.length) return
-  const group = new ToolGroup(expanded, cwd, theme, options)
+  const group = new ToolGroup(expanded, theme, options)
   group.setSnapshot(data, options.live ?? false)
   return group
 }
@@ -157,9 +170,9 @@ class ToolGroup extends Container {
   private expandDetails: boolean
   private readonly viewport: ToolViewport
   private readonly showIcons: boolean
-  private readonly cards = new Map<string, ReturnType<typeof createToolCard>>()
+  private readonly rows = new Map<string, AcpMemberRow>()
 
-  constructor(private expanded: boolean, private readonly cwd: string, private readonly theme: Theme, options: ToolRenderOptions) {
+  constructor(private expanded: boolean, private readonly theme: Theme, options: ToolRenderOptions) {
     super()
     this.expandDetails = expanded
     this.viewport = new ToolViewport(theme, options)
@@ -169,7 +182,7 @@ class ToolGroup extends Container {
   syncExpanded(expanded: boolean) {
     if (expanded === this.expandDetails) return
     this.expanded = this.expandDetails = expanded
-    for (const { card } of this.cards.values()) card.setExpanded(expanded)
+    for (const row of this.rows.values()) row.setExpanded(expanded)
     this.rebuild()
   }
 
@@ -177,7 +190,7 @@ class ToolGroup extends Container {
     this.data = data
     this.live = live
     const retained = new Set(data?.cards.map(({ id }) => id))
-    for (const id of this.cards.keys()) if (!retained.has(id)) this.cards.delete(id)
+    for (const id of this.rows.keys()) if (!retained.has(id)) this.rows.delete(id)
     this.rebuild()
   }
 
@@ -189,20 +202,42 @@ class ToolGroup extends Container {
     const total = data.cards.length + data.omitted
     const failed = data.cards.filter((card) => card.status === 'failed').length
     const active = data.cards.findLast((card) => !terminal(card.status))
+    const status: FoldStatus = live && active ? 'running' : failed > 0 ? 'error' : 'ok'
     const last = active ?? data.cards.at(-1)
     const label = last ? [cardLabel(last, this.showIcons), last.title].filter(Boolean).join(' ') : ''
     const icon = this.showIcons && last ? cardIcon(last) : undefined
-    const summary = label ? ` · ${icon ? `${paintToolIcon(theme, icon)} ` : ''}${theme.fg('muted', clean(label, 260))}` : ''
+    const lastPreview = label ? `${icon ? `${paintToolIcon(theme, icon)} ` : ''}${theme.fg('muted', clean(label, 260))}` : ''
+    const breakdown = total > 1 ? formatCardBreakdown(data.cards, theme, this.showIcons) : ''
+
+    const rail = foldHeaderRail(foldHeaderAccent(status), theme)
+    const arrow = foldChevron(expanded, this.showIcons, theme)
+    const glyph = foldStatusGlyph(status, theme)
     const activity = live && active ? active.status === 'pending' ? ' · waiting' : ' · running' : ''
-    const arrow = expanded ? (this.showIcons ? chevron.open : 'v') : (this.showIcons ? chevron.closed : '>')
-    const title = `${arrow} ACP · ${total} ${total === 1 ? 'tool' : 'tools'}${activity}${failed ? ` · ${failed} failed` : ''}`
+    const failedPart = failed ? ` · ${failed} failed` : ''
+    const rawTitle = `ACP · ${total} ${total === 1 ? 'tool' : 'tools'}${activity}${failedPart}`
+    const title = theme.fg(failed ? 'error' : 'toolTitle', boldText(theme, rawTitle))
+    const sep = theme.fg('dim', ' · ')
+    const bgAnsi = resolveBgAnsi(theme, failed > 0 ? ERROR_HEADER_BG : HEADER_BG)
 
     this.addChild(
       new MouseRegion({
-        render: (width) =>
-          width > 0
-            ? [truncateToWidth(` ${theme.fg(failed ? 'error' : 'toolTitle', title)}${summary}`, width)]
-            : [],
+        render: (width) => {
+          if (width <= 0) return []
+          const lead = `${rail} ${arrow} ${glyph} ${title}`
+          const innerWidth = Math.max(1, width - 1)
+          let content = lead
+          if (breakdown && lastPreview) {
+            const full = `${lead}${sep}${breakdown}${sep}${lastPreview}`
+            content = visibleWidth(full) <= innerWidth ? full : `${lead}${sep}${breakdown}`
+          }
+          else if (lastPreview) {
+            content = `${lead}${sep}${lastPreview}`
+          }
+          else if (breakdown) {
+            content = `${lead}${sep}${breakdown}`
+          }
+          return paintPaddedFoldBar(content, width, bgAnsi, { rail, paddingTop: 1, paddingBottom: 1 })
+        },
         invalidate() {},
       }, (event) => {
         if (event.button !== 'left') return
@@ -216,21 +251,114 @@ class ToolGroup extends Container {
 
     if (expanded) {
       this.viewport.body.clear()
-      if (data.omitted > 0) this.viewport.body.addChild(new Text(`${data.omitted} earlier ACP tool records omitted`, 1, 0))
+      if (data.omitted > 0) {
+        this.viewport.body.addChild({
+          render: (width) => {
+            if (width <= 0) return []
+            const listBg = resolveBgAnsi(theme, LIST_BG)
+            const text = `${foldListRail(theme)}  ${theme.fg('muted', `${data.omitted} earlier ACP tool records omitted`)}`
+            return [paintFullWidthBar(text, width, listBg)]
+          },
+          invalidate() {},
+        })
+      }
 
       for (const record of data.cards.slice(0, MAX_CARDS)) {
         if (!record || typeof record.title !== 'string' || typeof record.label !== 'string') continue
-        let component = this.cards.get(record.id)
-        if (!component) {
-          component = createToolCard(record, this.cwd, this.expandDetails, this.showIcons)
-          this.cards.set(record.id, component)
+        let row = this.rows.get(record.id)
+        if (!row) {
+          row = new AcpMemberRow(record, this.expandDetails, this.showIcons, theme)
+          this.rows.set(record.id, row)
         }
-        component.update(record, live)
-        this.viewport.body.addChild(component.card)
+        row.update(record, live)
+        this.viewport.body.addChild(row)
       }
       this.addChild(this.viewport)
     }
   }
+}
+
+/** ACP 展开抽屉内的单条紧凑行 + 点击展开第 3 层输出详情 */
+class AcpMemberRow {
+  private title = ''
+  private call = ''
+  private icon: ReturnType<typeof toolIcon>
+  private state = ''
+  private status: FoldStatus = 'ok'
+  private outputLines: string[] = []
+
+  constructor(
+    initial: ToolCard,
+    private expanded: boolean,
+    private readonly showIcons: boolean,
+    private readonly theme: Theme,
+  ) {
+    this.update(initial, false)
+  }
+
+  setExpanded(expanded: boolean) {
+    this.expanded = expanded
+  }
+
+  update(record: ToolCard, live: boolean) {
+    this.title = clean(record.title, 240)
+    this.call = clean(cardLabel(record, this.showIcons), 24)
+    this.icon = this.showIcons ? cardIcon(record) : undefined
+    this.status = record.status === 'failed'
+      ? 'error'
+      : terminal(record.status)
+      ? 'ok'
+      : live
+      ? 'running'
+      : 'ok'
+    this.state = record.status === 'completed'
+      ? 'Done'
+      : record.status === 'failed'
+      ? 'Failed'
+      : !live
+      ? 'Unfinished'
+      : record.status === 'pending'
+      ? 'Waiting'
+      : 'Running'
+    const merged = [...record.paths, ...record.output]
+      .filter((line) => typeof line === 'string')
+      .map((line) => clean(line, 1500, true))
+      .join('\n')
+    this.outputLines = merged ? merged.split('\n') : []
+  }
+
+  render(width: number): readonly string[] {
+    if (width <= 0) return []
+    const { theme } = this
+    const listBg = resolveBgAnsi(theme, this.status === 'error' ? ERROR_HEADER_BG : LIST_BG)
+    const rail = this.status === 'error' ? theme.fg('error', '│') : foldListRail(theme)
+    const arrow = foldChevron(this.expanded, this.showIcons, theme)
+    const glyph = foldStatusGlyph(this.status, theme)
+    const iconPart = this.icon ? `${paintToolIcon(theme, this.icon)} ` : ''
+    const primary = theme.fg(this.status === 'error' ? 'error' : 'toolTitle', boldText(theme, this.call || this.title))
+    const stateText = theme.fg(this.status === 'error' ? 'error' : this.status === 'running' ? 'warning' : 'muted', `· ${this.state}`)
+    const tail = this.call && this.title ? `  ${theme.fg('muted', this.title)}` : ''
+
+    const header = paintFullWidthBar(`${rail}  ${arrow} ${glyph} ${iconPart}${primary} ${stateText}${tail}`, width, listBg)
+    if (!this.expanded || this.outputLines.length === 0) return [header]
+
+    const lines = [header]
+    const detailBg = resolveBgAnsi(theme, LIST_BG)
+    const detailRail = foldListRail(theme)
+    for (const raw of this.outputLines) {
+      const line = `${detailRail}     ${theme.fg('toolOutput', raw)}`
+      lines.push(paintFullWidthBar(line, width, detailBg))
+    }
+    return lines
+  }
+
+  handleMouse(event: TuiMouseEvent) {
+    if (event.button !== 'left' || event.type !== 'click') return undefined
+    this.expanded = !this.expanded
+    return { handled: true, render: true }
+  }
+
+  invalidate() {}
 }
 
 /** 只裁剪详情区，摘要不参与滚动，始终可点击收起 */
@@ -252,10 +380,15 @@ class ToolViewport {
     this.total = lines.length
     this.offset = Math.min(this.offset, this.maxOffset)
     this.renderedOffset = this.offset
-    if (!this.maxOffset) return lines
+    if (!this.maxOffset) {
+      if (lines.length === 0) return lines
+      const padBg = resolveBgAnsi(this.theme, LIST_BG)
+      return [...lines, paintFullWidthBar(foldListRail(this.theme), width, padBg)]
+    }
     const visible = lines.slice(this.offset, this.offset + this.height)
-    const position = ` ${this.offset + 1}–${this.offset + visible.length}/${this.total} · scroll for more`
-    return [...visible, truncateToWidth(this.theme.fg('muted', position), width)]
+    const position = `${foldListRail(this.theme)}  ${this.theme.fg('muted', `${this.offset + 1}–${this.offset + visible.length}/${this.total} · scroll for more`)}`
+    const footerBg = resolveBgAnsi(this.theme, LIST_BG)
+    return [...visible, paintFullWidthBar(truncateToWidth(position, width), width, footerBg)]
   }
 
   handleMouse(event: TuiMouseEvent) {
@@ -279,49 +412,33 @@ class ToolViewport {
   }
 }
 
-function createToolCard(initial: ToolCard, cwd: string, expanded: boolean, showIcons: boolean) {
-  let icon: ReturnType<typeof toolIcon>
-  let call = ''
-  let title = ''
-  let state = ''
-  let output = ''
-  const card = new ToolExecutionComponent(
-    clean(initial.label, 24),
-    initial.id,
-    {},
-    { showImages: false },
-    {
-      renderCall: (_args: unknown, theme: Theme) =>
-        new Text(
-          `${icon ? `${paintToolIcon(theme, icon)} ` : ''}${theme.fg('toolTitle', theme.bold(call || title))} ${theme.fg('muted', `· ${state}`)}${
-            call && title ? `  ${title}` : ''
-          }`,
-          0,
-          0,
-        ),
-      renderResult: (_result: unknown, options: ToolRenderResultOptions, theme: Theme) =>
-        new Text(options.expanded ? theme.fg('toolOutput', output) : '', 0, 0),
-    },
-    renderOnlyTui,
-    cwd,
-  )
-  card.setExpanded(expanded)
-  return { card, update }
+function formatCardBreakdown(cards: readonly ToolCard[], theme: Theme, showIcons: boolean): string {
+  const order: string[] = []
+  const counts = new Map<string, number>()
+  const icons = new Map<string, ReturnType<typeof toolIcon>>()
 
-  function update(record: ToolCard, live: boolean) {
-    title = clean(record.title, 240)
-    call = clean(cardLabel(record, showIcons), 24)
-    icon = showIcons ? cardIcon(record) : undefined
-    state = record.status === 'completed' ? 'Done' : record.status === 'failed'
-      ? 'Failed'
-      : !live
-      ? 'Unfinished'
-      : record.status === 'pending'
-      ? 'Waiting'
-      : 'Running'
-    output = [...record.paths, ...record.output].filter((line) => typeof line === 'string').map((line) => clean(line, 1500, true)).join('\n')
-    card.updateResult({ content: [], isError: record.status === 'failed' }, !terminal(record.status))
+  for (const card of cards) {
+    const label = card.label === 'Shell' ? 'sh' : card.label
+    if (!counts.has(label)) {
+      order.push(label)
+      if (showIcons) icons.set(label, toolIcon(label))
+    }
+    counts.set(label, (counts.get(label) ?? 0) + 1)
   }
+
+  const sep = theme.fg('dim', ' · ')
+  const parts = order.slice(0, MAX_BREAKDOWN_KINDS).map((name) => {
+    const icon = icons.get(name)
+    const prefix = icon ? `${paintToolIcon(theme, icon)} ` : ''
+    return `${prefix}${theme.fg('muted', `${name}×${counts.get(name)!}`)}`
+  })
+  const hidden = order.length - MAX_BREAKDOWN_KINDS
+  if (hidden > 0) parts.push(theme.fg('dim', `+${hidden}`))
+  return parts.join(sep)
+}
+
+function boldText(theme: Theme, text: string): string {
+  return typeof theme.bold === 'function' ? theme.bold(text) : text
 }
 
 function cardLabel(record: ToolCard, showIcons = false): string {

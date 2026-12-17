@@ -1,41 +1,43 @@
 /**
  * diff-highlight 配置：类型、默认值与归一化（非法项静默回退默认，绝不抛错）
  *
- * ## 配置（~/.pi/agent/settings.json 或 <cwd>/.pi/settings.json 的 diffHighlight 键，整段可省略）
- * 注意：lib/settings.ts 采用顶层浅合并，项目级 .pi/settings.json 若声明 diffHighlight 会整体覆盖全局同名对象
+ * ## 配置（~/.pi/agent/settings.json 或 <cwd>/.pi/settings.json 的 "@jl-org/pi-exts".diffHighlight 键，整段可省略）
+ * 注意：lib/settings.ts 按二级扩展键合并，项目级 .pi/settings.json 若声明 diffHighlight 只覆盖同名对象，不影响其他扩展
  *
  * ```jsonc
  * {
- *   "diffHighlight": {
- *     "enabled": true,
- *     "appearance": "auto",          // "auto" | "dark" | "light"
- *     "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
- *     "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
- *     "fullBleed": true,             // 增删行背景是否铺满卡片全宽（含左右 padding）
- *     "dark": {                      // 深色配色（默认参照 vv-git.nvim）
- *       "addLine": "#323C33",
- *       "delLine": "#2D1615",
- *       "addWord": "#3E5633",
- *       "delWord": "#621D21"
- *     },
- *     "light": {                     // 浅色配色（显式色值优先，未指定时按比例混入主题底色）
- *       "lineMix": 0.12,
- *       "wordMix": 0.28
- *     },
- *     "wordDiff": {
+ *   "@jl-org/pi-exts": {
+ *     "diffHighlight": {
  *       "enabled": true,
- *       "minSimilarity": 0.25,       // 低于该相似度时不涂词级背景，避免噪声
- *       "maxTokens": 240,            // 单侧/矩阵词级对比预算上限（内部硬上限 1000）
- *       "pairing": "equal"           // "equal" | "none"
- *     },
- *     "tabWidth": 3,                 // Tab 展开空格数（1..16）
- *     "indentWrappedLines": true,    // 折行续行是否与代码列对齐缩进
- *     "syntax": {
- *       "enabled": true,
- *       "plainFg": "text",           // 无语法高亮时增删行前景色（主题 token）
- *       "contextFg": "toolDiffContext", // 无语法高亮时上下文行前景色（主题 token）
- *       "filenames": {},             // 文件名 → 语言名或 false（禁用），优先于内置映射
- *       "extensions": {}             // 扩展名 → 语言名或 false（禁用），优先于内置映射
+ *       "appearance": "auto",          // "auto" | "dark" | "light"
+ *       "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
+ *       "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
+ *       "fullBleed": true,             // 增删行背景是否铺满卡片全宽（含左右 padding）
+ *       "dark": {                      // 深色配色（默认参照 vv-git.nvim）
+ *         "addLine": "#323C33",
+ *         "delLine": "#2D1615",
+ *         "addWord": "#3E5633",
+ *         "delWord": "#621D21"
+ *       },
+ *       "light": {                     // 浅色配色（显式色值优先，未指定时按比例混入主题底色）
+ *         "lineMix": 0.12,
+ *         "wordMix": 0.28
+ *       },
+ *       "wordDiff": {
+ *         "enabled": true,
+ *         "minSimilarity": 0.25,       // 低于该相似度时不涂词级背景，避免噪声
+ *         "maxTokens": 240,            // 单侧/矩阵词级对比预算上限（内部硬上限 1000）
+ *         "pairing": "equal"           // "equal" | "none"
+ *       },
+ *       "tabWidth": 3,                 // Tab 展开空格数（1..16）
+ *       "indentWrappedLines": true,    // 折行续行是否与代码列对齐缩进
+ *       "syntax": {
+ *         "enabled": true,
+ *         "plainFg": "text",           // 无语法高亮时增删行前景色（主题 token）
+ *         "contextFg": "toolDiffContext", // 无语法高亮时上下文行前景色（主题 token）
+ *         "filenames": {},             // 文件名 → 语言名或 false（禁用），优先于内置映射
+ *         "extensions": {}             // 扩展名 → 语言名或 false（禁用），优先于内置映射
+ *       }
  *     }
  *   }
  * }

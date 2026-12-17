@@ -45,6 +45,7 @@ const tools: Record<string, ToolIcon> = {
   find: searchIcon,
   grep: searchIcon,
   search: searchIcon,
+  tool_search: searchIcon,
   ls: folderIcon,
   fetch: linkIcon,
   ask_user: { glyph: '?', color: 'cyan' },
@@ -215,9 +216,28 @@ function loadRules(raw: readonly RawRuleEntry[]): { exact: Record<string, ToolIc
   return { exact, lower }
 }
 
+const diagnosticIcons: Record<string, ToolIcon> = {
+  // 同步自 vv-icons.nvim/lua/vv-icons/diagnostics.lua
+  diagnostics: { glyph: '', color: 'orange' },
+  error: { glyph: '󰅙', color: 'red' },
+  warn: { glyph: '', color: 'yellow' },
+  hint: { glyph: '', color: 'cyan' },
+  info: { glyph: '', color: 'blue' },
+}
+
 /** 图标只装饰文本；终端没有 Nerd Font 时可关闭 */
 export function toolIconsEnabled(): boolean {
   return readExtensionConfig('toolIcons')?.enabled !== false
+}
+
+/** 从 vv-icons 的 ui.json 查询通用界面图标（如 fold_open、fold_closed、code） */
+export function uiIcon(key: string): ToolIcon | undefined {
+  return Object.hasOwn(ui, key) ? ui[key] : undefined
+}
+
+/** 从 vv-icons 的 diagnostics.lua 查询提示/诊断图标（如 hint、error、warn、info） */
+export function diagnosticIcon(key: 'diagnostics' | 'error' | 'warn' | 'hint' | 'info'): ToolIcon {
+  return diagnosticIcons[key]!
 }
 
 /** 先按扩展名查图标，未命中时按 vv-icons 的 filetype 查找 */
@@ -423,7 +443,7 @@ interface RawRuleEntry extends RawIconEntry {
   match?: string
 }
 
-interface ToolIcon {
+export interface ToolIcon {
   glyph: string
   color: string
 }

@@ -509,7 +509,7 @@ describe('Pi 集成：tool-icons 双向兼容、错误态、fallback 与外部 J
     const dir = mkdtempSync(join(tmpdir(), 'pi-diff-hl-e2e-'))
     try {
       // 1) enabled: false 时不注册
-      writeFileSync(join(dir, 'settings.json'), JSON.stringify({ diffHighlight: { enabled: false } }))
+      writeFileSync(join(dir, 'settings.json'), JSON.stringify({ '@jl-org/pi-exts': { diffHighlight: { enabled: false } } }))
       vi.stubEnv('PI_CODING_AGENT_DIR', dir)
       const disabledReg = vi.fn()
       diffHighlight({ registerToolRenderer: disabledReg } as unknown as ExtensionAPI)
@@ -519,17 +519,19 @@ describe('Pi 集成：tool-icons 双向兼容、错误态、fallback 与外部 J
       writeFileSync(
         join(dir, 'settings.json'),
         JSON.stringify({
-          diffHighlight: {
-            enabled: true,
-            cardBg: '#101418',
-            dark: {
-              addLine: '#112211',
-              delLine: '#221111',
-              addWord: '#224422',
-              delWord: '#442222',
+          '@jl-org/pi-exts': {
+            diffHighlight: {
+              enabled: true,
+              cardBg: '#101418',
+              dark: {
+                addLine: '#112211',
+                delLine: '#221111',
+                addWord: '#224422',
+                delWord: '#442222',
+              },
+              wordDiff: { enabled: false },
+              tabWidth: 2,
             },
-            wordDiff: { enabled: false },
-            tabWidth: 2,
           },
         }),
       )
