@@ -415,7 +415,7 @@ Groups consecutive tool calls (including `edit`, `write`, `codemode`, and MCP to
         "headerBg": "selectedBg",        // collapsed / open header bar background
         "errorHeaderBg": "toolErrorBg",  // header & preview background when calls failed
         "listBg": "customMessageBg",     // level-2 expanded list drawer background
-        "thinkingBg": "customMessageBg"  // standalone thinking bar background
+        "thinkingBg": "toolPendingBg"    // standalone thinking bar background
       },
       "commandName": "tool-group"        // slash command name; set false to disable
     }

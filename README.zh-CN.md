@@ -414,7 +414,7 @@ pi 只在「行首打 /」时提供命令补全。本扩展加入句中补全：
         "headerBg": "selectedBg",        // 正常/运行态折叠条背景
         "errorHeaderBg": "toolErrorBg",  // 有失败时的折叠条与错误摘要背景
         "listBg": "customMessageBg",     // 第 2 层展开清单抽屉背景
-        "thinkingBg": "customMessageBg"  // 独立思考折叠条背景
+        "thinkingBg": "toolPendingBg"    // 独立思考折叠条背景
       },
       "commandName": "tool-group"        // 斜杠命令名；设为 false 不注册命令
     }

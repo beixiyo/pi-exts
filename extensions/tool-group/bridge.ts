@@ -664,6 +664,10 @@ export function createToolGroupController(options: ControllerOptions): ToolGroup
     for (const child of contentChildren) {
       if (hasThinkingRegions && child instanceof MouseRegion && thinkingSlot < thinkingRuns.length) {
         const run = thinkingRuns[thinkingSlot++]!
+        // Pi 原生 AssistantMessageComponent 仅在 thinking 后插 Spacer，text 后紧跟 thinking 时缺少上间距
+        if (lines.length > 0 && lines.at(-1) !== '') {
+          lines.push('')
+        }
         renderStandaloneThinking(run, component, theme, mdTheme, outputPad, width, lines, regions, compMdCache)
         continue
       }

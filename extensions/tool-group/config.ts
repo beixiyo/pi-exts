@@ -31,7 +31,7 @@
  *         "headerBg": "selectedBg",        // 正常/运行态折叠条背景
  *         "errorHeaderBg": "toolErrorBg",  // 有失败时的折叠条与错误摘要背景
  *         "listBg": "customMessageBg",     // 展开第 2 层清单抽屉背景
- *         "thinkingBg": "customMessageBg"  // 独立思考折叠条背景
+ *         "thinkingBg": "toolPendingBg"    // 独立思考折叠条背景
  *       },
  *       "commandName": "tool-group"        // 注册的斜杠命令名；设为 false 不注册命令
  *     }
@@ -69,7 +69,7 @@ export const DEFAULTS: ToolGroupConfig = {
     headerBg: { kind: 'token', token: 'selectedBg' },
     errorHeaderBg: { kind: 'token', token: 'toolErrorBg' },
     listBg: { kind: 'token', token: 'customMessageBg' },
-    thinkingBg: { kind: 'token', token: 'customMessageBg' },
+    thinkingBg: { kind: 'token', token: 'toolPendingBg' },
   },
   commandName: 'tool-group',
 }
@@ -197,7 +197,7 @@ export interface ToolGroupColorsConfig {
   listBg: BgSpec
   /**
    * 独立思考折叠条背景色
-   * @default 'customMessageBg'
+   * @default 'toolPendingBg'
    */
   thinkingBg: BgSpec
 }

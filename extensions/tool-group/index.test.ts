@@ -116,6 +116,7 @@ describe('loadConfig', () => {
     expect(invalid.maxCodemodeSummaryItems).toBe(4)
     expect(invalid.paddingY).toBe(1)
     expect(invalid.colors.headerBg).toEqual({ kind: 'token', token: 'selectedBg' })
+    expect(invalid.colors.thinkingBg).toEqual({ kind: 'token', token: 'toolPendingBg' })
     expect(invalid.commandName).toBe('tool-group')
     expect(invalid.soloFoldTools).toEqual(['codemode'])
 
@@ -696,7 +697,16 @@ describe('三层交互、运行态切换、兼容 tool-icons 与 diff-highlight'
 
   it('独立思考过程：流式思考中实时显示，正文一出现自动折为 1 行，可点击原地展开/收起并与 Ctrl+T 联动', () => {
     initTheme('dark')
-    const harness = mountHarness([], DEFAULTS)
+    const thinkingTheme = {
+      ...plainTheme,
+      getBgAnsi: (token: string) =>
+        token === 'toolPendingBg'
+          ? '\x1b[48;2;28;35;51m'
+          : token === 'customMessageBg'
+          ? '\x1b[48;2;34;34;54m'
+          : '\x1b[48;2;38;38;64m',
+    } as unknown as Theme
+    const harness = mountHarness([], DEFAULTS, undefined, thinkingTheme)
 
     // 阶段 1：正在流式吐思考，后面还没有正文 -> 实时展示思考正文
     const streamingOnlyThinking = assistantMessage([
@@ -721,6 +731,8 @@ describe('三层交互、运行态切换、兼容 tool-icons 与 diff-highlight'
     const foldedPlain = foldedLines.map((line) => stripTerminalSequences(line))
     const toggleY = foldedPlain.findIndex((line) => line.includes('thought'))
     expect(toggleY).toBeGreaterThanOrEqual(0)
+    expect(foldedLines[toggleY]).toContain('\x1b[48;2;28;35;51m')
+    expect(foldedLines[toggleY]).not.toContain('\x1b[48;2;34;34;54m')
     expect(foldedPlain[toggleY]).toContain(uiIcon('fold_closed')!.glyph)
     expect(foldedPlain[toggleY]).toContain('第一行思考')
     expect(foldedPlain[toggleY]).toContain('(2 lines)')
@@ -750,6 +762,38 @@ describe('三层交互、运行态切换、兼容 tool-icons 与 diff-highlight'
 
     // 卸载后恢复原生行为
     harness.detach()
+  })
+
+  it('正文与思考交错输出时，thought 块上方与前文保持 1 行空行间距（与下方对称且不重复）', () => {
+    initTheme('dark')
+    mountHarness([], DEFAULTS)
+
+    const interleaved = assistantMessage([
+      { type: 'thinking', thinking: '第一段思考' },
+      { type: 'text', text: '第一段回答' },
+      { type: 'thinking', thinking: '第二段思考\n第二段详情' },
+      { type: 'text', text: '第二段回答' },
+    ])
+    const comp = new AssistantMessageComponent(interleaved, false)
+    const plain = comp.render(80).map((line) => stripTerminalSequences(line))
+
+    const text1Y = plain.findIndex((line) => line.includes('第一段回答'))
+    const thought2Y = plain.findIndex((line) => line.includes('第二段思考'))
+    const text2Y = plain.findIndex((line) => line.includes('第二段回答'))
+
+    // thought 块自带上下 1 行 padding（▎），其上方与 text1 之间、下方与 text2 之间均应各有 1 个纯空行
+    expect(plain[0]).toBe('')
+    expect(plain[text1Y + 1]).toBe('')
+    expect(plain[text1Y + 2]!.trim()).toBe('▎')
+    expect(thought2Y).toBe(text1Y + 3)
+    expect(plain[thought2Y + 1]!.trim()).toBe('▎')
+    expect(plain[thought2Y + 2]).toBe('')
+    expect(text2Y).toBe(thought2Y + 3)
+
+    // 点击补出的空行不误触展开；点击第二段 thought 正常展开
+    expect(comp.handleMouse(mouseEvent('click', text1Y + 1, plain.length, 80))).toBeUndefined()
+    expect(comp.handleMouse(mouseEvent('click', thought2Y, plain.length, 80))?.handled).toBe(true)
+    expect(stripTerminalSequences(comp.render(80).join('\n'))).toContain('第二段详情')
   })
 
   it('foldThinking=false 时保持原生思考正文，仅在 hideThinkingBlock=true 时吸收隐藏占位行', () => {
