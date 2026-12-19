@@ -1,5 +1,5 @@
-import { getLanguageFromPath, highlightCode, type Theme } from '@earendil-works/pi-coding-agent'
-import { backgroundAnsi, type Component, mixColors, stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
+import { getLanguageFromPath, highlightCode, type Theme, type ThemeColor } from '@earendil-works/pi-coding-agent'
+import { backgroundAnsi, mixColors, stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
 import { basename } from 'node:path'
 import { type CardBgSpec, DEFAULTS, type DiffHighlightConfig, type FallbackBgSpec, type SyntaxConfig, type WordDiffConfig } from './config'
 
@@ -27,6 +27,33 @@ const EXTRA_EXT_LANGS: Record<string, string> = {
   svelte: 'xml',
   jsonc: 'json',
   json5: 'json',
+  env: 'ini',
+  ini: 'ini',
+  properties: 'ini',
+  conf: 'ini',
+  cfg: 'ini',
+}
+
+let lazyGrammarsReady = false
+
+/**
+ * 探测 Pi 异步懒加载的完整 highlight.js 语法包（含 html/xml/css/ini/yaml 等）是否已就绪；
+ * 供组件缓存签名使用，避免首帧缓存未高亮结果后一直不刷新
+ */
+export function getHighlightGrammarSig(): string {
+  if (lazyGrammarsReady) return 'all'
+  try {
+    const probe = highlightCode('<a>', 'xml')[0] ?? ''
+    // 未注册 xml 时 highlightCode 整行返回单段 mdCodeBlock，注册后会拆成多段不同 SGR
+    if ((probe.match(/\x1b\[[0-9;]*m/g) ?? []).length >= 4) {
+      lazyGrammarsReady = true
+      return 'all'
+    }
+  }
+  catch {
+    // 主题未初始化时保持 eager，等首次渲染后再探测
+  }
+  return 'eager'
 }
 
 /** 清理输入文本中的终端转义序列与非 Tab 控制字符，建立安全的渲染边界 */
@@ -63,6 +90,7 @@ export function resolveLanguage(
   if (builtin) return builtin
 
   if (EXTRA_FILE_LANGS[base]) return EXTRA_FILE_LANGS[base]
+  if (base === '.env' || base.startsWith('.env.')) return 'ini'
   if (base.startsWith('dockerfile.')) return 'dockerfile'
   if (ext && EXTRA_EXT_LANGS[ext]) return EXTRA_EXT_LANGS[ext]
   return undefined
@@ -515,97 +543,7 @@ export function renderHighlightedDiffLines(
   return output
 }
 
-/** 可复用的高亮 diff TUI 组件，按宽度与主题签名缓存结果（兼容 Pi 稳定引用的 theme Proxy） */
-export class HighlightedDiff implements Component {
-  private cache?: RenderCache
-
-  constructor(
-    private diffText: string,
-    private filePath: string | undefined,
-    private theme: Theme,
-    private config: DiffHighlightConfig,
-    private palette: DiffPalette,
-    private fullBleed: boolean,
-    private outerBgRestore: string,
-  ) {}
-
-  update(
-    diffText: string,
-    filePath: string | undefined,
-    theme: Theme,
-    config: DiffHighlightConfig,
-    palette: DiffPalette,
-    fullBleed: boolean,
-    outerBgRestore: string,
-  ): void {
-    const paletteChanged = !samePalette(this.palette, palette)
-    if (
-      this.diffText === diffText
-      && this.filePath === filePath
-      && this.theme === theme
-      && this.config === config
-      && !paletteChanged
-      && this.fullBleed === fullBleed
-      && this.outerBgRestore === outerBgRestore
-    ) {
-      return
-    }
-    this.diffText = diffText
-    this.filePath = filePath
-    this.theme = theme
-    this.config = config
-    this.palette = palette
-    this.fullBleed = fullBleed
-    this.outerBgRestore = outerBgRestore
-    this.cache = undefined
-  }
-
-  render(width: number): readonly string[] {
-    // Pi 的全局 theme 为稳定引用的 Proxy，用色值签名感知暗/亮或自定义主题切换
-    const themeSig = getThemeSignature(this.theme, this.config)
-    const cache = this.cache
-    if (cache && cache.width === width && cache.themeSig === themeSig) {
-      return cache.lines
-    }
-
-    const activePalette = resolveDiffPalette(this.theme, this.config) ?? this.palette
-    const lines = renderHighlightedDiffLines(this.diffText, this.filePath, this.theme, width, {
-      config: this.config,
-      palette: activePalette,
-      fullBleed: this.fullBleed,
-      outerBgRestore: this.outerBgRestore,
-    })
-    this.cache = { width, themeSig, lines }
-    return lines
-  }
-
-  invalidate(): void {
-    this.cache = undefined
-  }
-}
-
-function samePalette(a: DiffPalette, b: DiffPalette): boolean {
-  return (
-    a.addedLineBg === b.addedLineBg
-    && a.addedWordBg === b.addedWordBg
-    && a.removedLineBg === b.removedLineBg
-    && a.removedWordBg === b.removedWordBg
-  )
-}
-
-function getThemeSignature(theme: Theme, config: DiffHighlightConfig): string {
-  const getFgAnsi = (theme as Partial<Theme>).getFgAnsi
-  const getColorMode = (theme as Partial<Theme>).getColorMode
-  const appearance = (theme as Partial<Theme>).appearance ?? ''
-  const mode = typeof getColorMode === 'function' ? getColorMode.call(theme) : ''
-  const kw = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'syntaxKeyword') : ''
-  const txt = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, config.syntax.plainFg) : ''
-  const add = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'toolDiffAdded') : ''
-  const del = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'toolDiffRemoved') : ''
-  return `${appearance}|${mode}|${kw}|${txt}|${add}|${del}`
-}
-
-function highlightParsedLines(
+export function highlightParsedLines(
   parsed: readonly ParsedDiffLine[],
   lang: string | undefined,
   theme: Theme,
@@ -656,7 +594,7 @@ function highlightParsedLines(
     }
 
     if (hasRemoved) {
-      const highlightedOld = safeHighlightHunk(oldLines, lang, theme, syntax.plainFg)
+      const highlightedOld = safeHighlightHunk(oldLines, lang, theme, syntax)
       for (let k = 0; k < oldIndices.length; k++) {
         const idx = oldIndices[k]!
         if (parsed[idx]!.kind === 'removed') {
@@ -666,7 +604,7 @@ function highlightParsedLines(
     }
 
     if (hasNewOrContext) {
-      const highlightedNew = safeHighlightHunk(newLines, lang, theme, syntax.plainFg, syntax.contextFg, newIndices, parsed)
+      const highlightedNew = safeHighlightHunk(newLines, lang, theme, syntax, syntax.contextFg, newIndices, parsed)
       for (let k = 0; k < newIndices.length; k++) {
         const idx = newIndices[k]!
         result[idx] = highlightedNew[k]
@@ -678,6 +616,59 @@ function highlightParsedLines(
 }
 
 function safeHighlightHunk(
+  lines: readonly string[],
+  lang: string,
+  theme: Theme,
+  syntax: SyntaxConfig,
+  contextFg?: SyntaxConfig['contextFg'],
+  indices?: readonly number[],
+  parsed?: readonly ParsedDiffLine[],
+): string[] {
+  // Pi 的 buildCliHighlightTheme 未映射 markdown 的 section/bullet/code/quote 等 scope，
+  // 直接用 Pi 主题自带的 md* 语义色做零依赖无损高亮（同时不依赖懒加载语法包）
+  if (lang === 'markdown') {
+    return highlightMarkdownHunk(lines, theme, syntax, contextFg, indices, parsed)
+  }
+
+  // html/xml 的 diff hunk 若落在 <script>/<style> 内部（开口标签不在上下文行内），
+  // highlight.js 会把整段当普通 HTML 正文而不着色；识别后改用内嵌语言高亮
+  const effectiveLang = (lang === 'html' || lang === 'xml')
+    ? (inferEmbeddedMarkupLang(lines) ?? lang)
+    : lang
+
+  return highlightWithHljs(lines, effectiveLang, theme, syntax.plainFg, contextFg, indices, parsed)
+}
+
+function inferEmbeddedMarkupLang(lines: readonly string[]): 'typescript' | 'css' | undefined {
+  let jsScore = 0
+  let cssScore = 0
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    // 出现行首 HTML/XML 标签、注释或 DOCTYPE，说明本 hunk 本身就是标签结构，交给 html/xml 正常解析
+    if (/^(?:<\/?[a-zA-Z][\w:-]*(?:\s|>|\/|$)|<!--|<!DOCTYPE\b)/i.test(trimmed)) {
+      return undefined
+    }
+    if (
+      /^(?:\/\/|\/\*|\*\/|(?:export\s+)?(?:async\s+)?(?:function|const|let|var|class|interface|type|import|return|if|else|for|while|switch|try|catch|throw|await)\b)/.test(trimmed)
+      || /(?:=>|===|!==|\b(?:document|window|console)\.)/.test(trimmed)
+    ) {
+      jsScore++
+    }
+    else if (
+      /^(?:@(?:media|keyframes|import|layer|supports|font-face)\b|[.#:\[][^{}]*\{|--[\w-]+\s*:|[a-z-]+\s*:\s*[^;]+;\s*$)/i.test(trimmed)
+    ) {
+      cssScore++
+    }
+  }
+
+  if (jsScore > 0 && jsScore >= cssScore) return 'typescript'
+  if (cssScore > 0) return 'css'
+  return undefined
+}
+
+function highlightWithHljs(
   lines: readonly string[],
   lang: string,
   theme: Theme,
@@ -726,6 +717,196 @@ function safeHighlightHunk(
   catch {
     return fallback()
   }
+}
+
+function highlightMarkdownHunk(
+  lines: readonly string[],
+  theme: Theme,
+  syntax: SyntaxConfig,
+  contextFg?: SyntaxConfig['contextFg'],
+  indices?: readonly number[],
+  parsed?: readonly ParsedDiffLine[],
+): string[] {
+  const plainFg = syntax.plainFg
+  const out = new Array<string>(lines.length)
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i]!
+    const fenceOpen = /^(\s*)(`{3,}|~{3,})([^\r\n]*)$/.exec(line)
+    if (fenceOpen) {
+      const lead = fenceOpen[1]!
+      const marker = fenceOpen[2]!
+      const info = fenceOpen[3]!
+      const fenceChar = marker[0]!
+      const fenceLen = marker.length
+      const rawLang = info.trim().split(/\s+/)[0]?.toLowerCase()
+      const fenceLang = rawLang ? (resolveLanguage(`f.${rawLang}`, syntax) ?? rawLang) : undefined
+      out[i] = `${lead}${theme.fg('mdCodeBlockBorder', marker)}${info ? theme.fg('mdCode', info) : ''}`
+      i++
+
+      const codeStart = i
+      const codeLines: string[] = []
+      while (i < lines.length) {
+        const cur = lines[i]!
+        const closeMatch = /^(\s*)(`{3,}|~{3,})\s*$/.exec(cur)
+        if (closeMatch && closeMatch[2]![0] === fenceChar && closeMatch[2]!.length >= fenceLen) {
+          break
+        }
+        codeLines.push(cur)
+        i++
+      }
+
+      if (codeLines.length > 0) {
+        const innerHighlighted = fenceLang && fenceLang !== 'markdown'
+          ? highlightWithHljs(codeLines, fenceLang, theme, 'mdCode')
+          : codeLines.map((cl) => theme.fg('mdCode', cl))
+        for (let k = 0; k < codeLines.length; k++) {
+          out[codeStart + k] = innerHighlighted[k]!
+        }
+      }
+
+      if (i < lines.length) {
+        out[i] = theme.fg('mdCodeBlockBorder', lines[i]!)
+        i++
+      }
+      continue
+    }
+
+    const isContext = Boolean(contextFg && indices && parsed && parsed[indices[i]!]?.kind === 'context')
+    const baseColor: ThemeColor = isContext ? contextFg! : plainFg
+    out[i] = highlightMarkdownLine(line, theme, baseColor)
+    i++
+  }
+
+  return out
+}
+
+function highlightMarkdownLine(line: string, theme: Theme, baseColor: ThemeColor): string {
+  if (!line) return ''
+
+  // ATX 标题：# Heading
+  const headingMatch = /^( {0,3})(#{1,6})((?:\s+.*)?)$/.exec(line)
+  if (headingMatch) {
+    const [, lead, hashes, rest] = headingMatch
+    const styledRest = rest ? boldIfSupported(theme, theme.fg('mdHeading', rest)) : ''
+    return `${lead}${theme.fg('mdHeading', hashes!)}${styledRest}`
+  }
+
+  // 分割线：--- / *** / ___
+  if (/^ {0,3}(?:([-*_])\s*){3,}$/.test(line)) {
+    return theme.fg('mdHr', line)
+  }
+
+  // 引用块：> quote
+  const quoteMatch = /^( {0,3}(?:>\s?)+)(.*)$/.exec(line)
+  if (quoteMatch) {
+    const [, prefix, rest] = quoteMatch
+    return `${theme.fg('mdQuoteBorder', prefix!)}${highlightMarkdownInline(rest!, theme, 'mdQuote')}`
+  }
+
+  // 无序/有序列表（含任务复选框）
+  const listMatch = /^( *)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line)
+  if (listMatch) {
+    const [, lead, marker, space, checkbox, rest] = listMatch
+    const boxStyled = checkbox ? theme.fg('accent', checkbox) : ''
+    return `${lead}${theme.fg('mdListBullet', marker!)}${space}${boxStyled}${highlightMarkdownInline(rest!, theme, baseColor)}`
+  }
+
+  return highlightMarkdownInline(line, theme, baseColor)
+}
+
+function highlightMarkdownInline(text: string, theme: Theme, baseColor: ThemeColor): string {
+  if (!text) return ''
+  let out = ''
+  let i = 0
+  let plainStart = 0
+
+  const flushPlain = (end: number) => {
+    if (end > plainStart) {
+      out += theme.fg(baseColor, text.slice(plainStart, end))
+    }
+  }
+
+  while (i < text.length) {
+    const ch = text[i]!
+
+    // 行内代码：`code`
+    if (ch === '`') {
+      let ticks = 1
+      while (i + ticks < text.length && text[i + ticks] === '`') ticks++
+      const close = text.indexOf('`'.repeat(ticks), i + ticks)
+      if (close !== -1) {
+        flushPlain(i)
+        const end = close + ticks
+        out += theme.fg('mdCode', text.slice(i, end))
+        i = end
+        plainStart = end
+        continue
+      }
+    }
+
+    // 链接 / 图片：[label](url) 或 ![alt](url)
+    if (ch === '[' || (ch === '!' && text[i + 1] === '[')) {
+      const bangLen = ch === '!' ? 1 : 0
+      const closeBracket = text.indexOf(']', i + bangLen + 1)
+      if (closeBracket !== -1 && text[closeBracket + 1] === '(') {
+        const closeParen = text.indexOf(')', closeBracket + 2)
+        if (closeParen !== -1) {
+          flushPlain(i)
+          const prefix = text.slice(i, i + bangLen + 1)
+          const label = text.slice(i + bangLen + 1, closeBracket)
+          const urlPart = text.slice(closeBracket + 1, closeParen + 1)
+          out += theme.fg('syntaxPunctuation', prefix)
+          out += theme.fg('mdLink', label)
+          out += theme.fg('syntaxPunctuation', ']')
+          out += theme.fg('mdLinkUrl', urlPart)
+          i = closeParen + 1
+          plainStart = i
+          continue
+        }
+      }
+    }
+
+    // 粗体：**text**
+    if (ch === '*' && text[i + 1] === '*') {
+      const close = text.indexOf('**', i + 2)
+      if (close > i + 2) {
+        flushPlain(i)
+        const end = close + 2
+        out += boldIfSupported(theme, theme.fg('warning', text.slice(i, end)))
+        i = end
+        plainStart = end
+        continue
+      }
+    }
+
+    // 斜体：*text*（不与 ** 混淆）
+    if (ch === '*' && text[i + 1] !== '*' && text[i + 1] !== ' ') {
+      const close = text.indexOf('*', i + 1)
+      if (close > i + 1 && text[close - 1] !== ' ') {
+        flushPlain(i)
+        const end = close + 1
+        out += italicIfSupported(theme, theme.fg(baseColor, text.slice(i, end)))
+        i = end
+        plainStart = end
+        continue
+      }
+    }
+
+    i++
+  }
+
+  flushPlain(text.length)
+  return out
+}
+
+function boldIfSupported(theme: Theme, text: string): string {
+  return typeof theme.bold === 'function' ? theme.bold(text) : text
+}
+
+function italicIfSupported(theme: Theme, text: string): string {
+  return typeof theme.italic === 'function' ? theme.italic(text) : text
 }
 
 function computeAllWordRanges(
@@ -1031,10 +1212,4 @@ type SgrState = {
   underline?: boolean
   inverse?: boolean
   strikethrough?: boolean
-}
-
-type RenderCache = {
-  width: number
-  themeSig: string
-  lines: string[]
 }

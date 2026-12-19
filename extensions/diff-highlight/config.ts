@@ -9,6 +9,8 @@
  *   "@jl-org/pi-exts": {
  *     "diffHighlight": {
  *       "enabled": true,
+ *       "layout": "auto",              // "auto"（按宽度自动切换双栏/单栏）| "split" | "unified"
+ *       "splitMinWidth": 110,          // auto 模式下启用双栏 diff 的最小可用宽度（60..300）
  *       "appearance": "auto",          // "auto" | "dark" | "light"
  *       "cardBg": "toolPendingBg",     // 主题背景 token | 颜色值(#RRGGBB/oklch/okhsl) | "native" | "transparent"
  *       "fallbackBg": "transparent",   // "transparent" | "card" | 主题背景 token | 颜色值
@@ -121,6 +123,8 @@ export const DEFAULT_DARK_HEX = {
 
 export const DEFAULTS: DiffHighlightConfig = {
   enabled: true,
+  layout: 'auto',
+  splitMinWidth: 110,
   appearance: 'auto',
   cardBg: { kind: 'token', token: 'toolPendingBg' },
   fallbackBg: { kind: 'transparent' },
@@ -171,6 +175,8 @@ export function loadConfig(raw?: Record<string, unknown>, options?: SettingsRead
 
   return {
     enabled: cfg.enabled !== false,
+    layout: parseDiffLayout(cfg.layout) ?? DEFAULTS.layout,
+    splitMinWidth: parseIntRange(cfg.splitMinWidth, 60, 300, DEFAULTS.splitMinWidth),
     appearance: parseAppearance(cfg.appearance) ?? DEFAULTS.appearance,
     cardBg,
     fallbackBg,
@@ -211,6 +217,10 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : undefined
+}
+
+function parseDiffLayout(value: unknown): DiffLayoutMode | undefined {
+  return value === 'auto' || value === 'split' || value === 'unified' ? value : undefined
 }
 
 function parseAppearance(value: unknown): AppearanceMode | undefined {
@@ -289,6 +299,8 @@ function parseLangMap(value: unknown, stripLeadingDot: boolean): Record<string, 
   return result
 }
 
+export type DiffLayoutMode = 'auto' | 'split' | 'unified'
+
 export type AppearanceMode = 'auto' | 'dark' | 'light'
 
 export type WordPairingMode = 'equal' | 'none'
@@ -337,6 +349,16 @@ export interface SyntaxConfig {
 
 export interface DiffHighlightConfig {
   enabled: boolean
+  /**
+   * Diff 展示布局策略（auto 按可用宽度自动切换双栏/单栏）
+   * @default 'auto'
+   */
+  layout: DiffLayoutMode
+  /**
+   * auto 模式下启用双栏 diff 的最小可用宽度（列）
+   * @default 110
+   */
+  splitMinWidth: number
   appearance: AppearanceMode
   cardBg: CardBgSpec
   fallbackBg: FallbackBgSpec

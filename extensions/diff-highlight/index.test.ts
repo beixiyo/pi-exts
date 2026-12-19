@@ -19,7 +19,6 @@ import diffHighlight from './index'
 import {
   applyInlineBgRanges,
   computeWordDiffRanges,
-  HighlightedDiff,
   parseDiffLines,
   renderHighlightedDiffLines,
   resolveDiffPalette,
@@ -27,6 +26,7 @@ import {
   sanitizeInputText,
   wrapCodeLine,
 } from './render'
+import { HighlightedDiff } from './split'
 
 const DARK_THEME_PATH = resolve(
   process.cwd(),
@@ -89,6 +89,8 @@ describe('config.ts 外部 JSON 配置加载与归一化', () => {
 
     const messy = loadConfig({
       enabled: 'yes',
+      layout: 'grid',
+      splitMinWidth: 12,
       appearance: 'neon',
       cardBg: 'not-a-color',
       fallbackBg: 999,
@@ -102,6 +104,8 @@ describe('config.ts 外部 JSON 配置加载与归一化', () => {
     })
 
     expect(messy.enabled).toBe(true)
+    expect(messy.layout).toBe('auto')
+    expect(messy.splitMinWidth).toBe(110)
     expect(messy.appearance).toBe('auto')
     expect(messy.cardBg).toEqual(DEFAULTS.cardBg)
     expect(messy.fallbackBg).toEqual(DEFAULTS.fallbackBg)
@@ -119,6 +123,8 @@ describe('config.ts 外部 JSON 配置加载与归一化', () => {
 
   it('支持完整覆盖深浅色、外层背景模式、词级与语法映射（含 false 禁用）', () => {
     const cfg = loadConfig({
+      layout: 'unified',
+      splitMinWidth: 140,
       appearance: 'dark',
       cardBg: '#121314',
       fallbackBg: 'card',
@@ -137,6 +143,8 @@ describe('config.ts 外部 JSON 配置加载与归一化', () => {
       },
     })
 
+    expect(cfg.layout).toBe('unified')
+    expect(cfg.splitMinWidth).toBe(140)
     expect(cfg.appearance).toBe('dark')
     expect(cfg.cardBg.kind).toBe('color')
     expect(cfg.fallbackBg).toEqual(cfg.cardBg)
@@ -152,6 +160,8 @@ describe('config.ts 外部 JSON 配置加载与归一化', () => {
     expect(resolveLanguage('/home/es/.myrc', cfg.syntax)).toBe('bash')
     expect(resolveLanguage('src/app.ts', cfg.syntax)).toBeUndefined()
     expect(resolveLanguage('src/lib.custom', cfg.syntax)).toBe('rust')
+    expect(resolveLanguage('frontend/electron/env/.env.development', DEFAULTS.syntax)).toBe('ini')
+    expect(resolveLanguage('.env', DEFAULTS.syntax)).toBe('ini')
   })
 })
 
@@ -294,6 +304,57 @@ describe('语法高亮、多主题切换与 256 色模式', () => {
     expect(lines[4]).toContain(`${darkTheme.getFgAnsi('syntaxKeyword')}const`)
   })
 
+  it('Markdown diff 使用 Pi 主题语义 token 完整着色且严格保留原文字符', () => {
+    initTheme('dark')
+    const darkTheme = loadRealTheme(DARK_THEME_PATH)
+    const diff = [
+      ' 1 # Title',
+      '-2 - **old** `code` [docs](https://a.com)',
+      '+2 - [x] **new** `code` [docs](https://b.com)',
+      '+3 > quoted line',
+      '+4 ```ts',
+      '+5 const n = 1',
+      '+6 ```',
+    ].join('\n')
+
+    const lines = renderHighlightedDiffLines(diff, 'README.md', darkTheme, 80, { fullBleed: true })
+    expect(lines).toHaveLength(7)
+    expect(lines[0]).toContain(darkTheme.getFgAnsi('mdHeading'))
+    expect(lines[1]).toContain(darkTheme.getFgAnsi('mdListBullet'))
+    expect(lines[1]).toContain(darkTheme.getFgAnsi('mdCode'))
+    expect(lines[1]).toContain(darkTheme.getFgAnsi('mdLink'))
+    expect(lines[1]).toContain(darkTheme.getFgAnsi('mdLinkUrl'))
+    expect(lines[2]).toContain(darkTheme.getFgAnsi('accent'))
+    expect(lines[3]).toContain(darkTheme.getFgAnsi('mdQuoteBorder'))
+    expect(lines[4]).toContain(darkTheme.getFgAnsi('mdCodeBlockBorder'))
+    expect(lines[5]).toContain(darkTheme.getFgAnsi('syntaxKeyword'))
+    // 严格保留每一行原文文本不丢字符
+    expect(stripTerminalSequences(lines[1]!).trimEnd()).toBe('-2 - **old** `code` [docs](https://a.com)')
+    expect(stripTerminalSequences(lines[2]!).trimEnd()).toBe('+2 - [x] **new** `code` [docs](https://b.com)')
+  })
+
+  it('HTML/Vue diff hunk 落在 <script> 内部（无开口标签）时自动按 JS/TS 高亮，纯散文不误染', () => {
+    initTheme('dark')
+    const darkTheme = loadRealTheme(DARK_THEME_PATH)
+    const scriptHunk = [
+      ' 535   const placeholder = document.getElementById(\'placeholder\')',
+      '-538   let track = store.get(\'a\', \'b\')',
+      '+538   const savedTrack = store.get(\'a\')',
+      '+546   function safeDecode(s) {',
+    ].join('\n')
+
+    const lines = renderHighlightedDiffLines(scriptHunk, 'index.html', darkTheme, 80, { fullBleed: true })
+    expect(lines[0]).toContain(darkTheme.getFgAnsi('syntaxKeyword'))
+    expect(lines[0]).toContain(darkTheme.getFgAnsi('syntaxString'))
+    expect(lines[2]).toContain(darkTheme.getFgAnsi('syntaxKeyword'))
+    expect(lines[3]).toContain(darkTheme.getFgAnsi('syntaxFunction'))
+
+    // 普通 HTML 正文片段（无标签也无 JS/CSS 特征）不误触发关键字高亮
+    const proseHunk = '-10 Welcome to our documentation site\n+10 Welcome to our new documentation site'
+    const proseLines = renderHighlightedDiffLines(proseHunk, 'index.html', darkTheme, 80, { fullBleed: true })
+    expect(proseLines[0]).not.toContain(darkTheme.getFgAnsi('syntaxKeyword'))
+  })
+
   it('同一稳定 theme Proxy 引用在 dark 与 light 间切换时，组件自动更新配色缓存', () => {
     initTheme('dark')
     const darkTheme = loadRealTheme(DARK_THEME_PATH)
@@ -394,6 +455,23 @@ describe('Pi 集成：tool-icons 双向兼容、错误态、fallback 与外部 J
     expect(addedRow.match(/\x1b\[49m/g)?.length).toBe(1)
     expect(visibleWidth(removedRow)).toBe(70)
     expect(visibleWidth(addedRow)).toBe(70)
+
+    // 同一 edit 卡片在宽屏 120 列自动切换为双栏 diff，左右外边距对称使用中性底色且绝不漏色
+    const wideRendered = call.render(120)
+    expect(wideRendered.every((line) => visibleWidth(line) === 120)).toBe(true)
+    const splitDiffRow = wideRendered.find((l) => stripTerminalSequences(l).includes('-2 const a = 1'))!
+    const splitPlain = stripTerminalSequences(splitDiffRow)
+    expect(splitPlain).toContain('│')
+    expect(splitPlain).toContain('+2 const a = 2')
+    expect(splitDiffRow.startsWith(`${neutralBg} `)).toBe(true)
+    expect(splitDiffRow.endsWith(`${neutralBg} \x1b[49m`)).toBe(true)
+    expect(splitDiffRow.startsWith(`${palette.removedLineBg} `)).toBe(false)
+
+    // 缩回窄屏 70 列时自动切回全宽单栏 diff
+    const backToNarrow = call.render(70)
+    const backRemoved = backToNarrow.find((l) => stripTerminalSequences(l).includes('-2 const a = 1'))!
+    expect(stripTerminalSequences(backRemoved)).not.toContain('+2 const a = 2')
+    expect(backRemoved.startsWith(`${palette.removedLineBg} `)).toBe(true)
   })
 
   it('先有成功 preview 后执行失败时，卡片背景切回 toolErrorBg 而非绿底，且不残留错位 full-bleed', () => {
@@ -578,6 +656,50 @@ describe('Pi 集成：tool-icons 双向兼容、错误态、fallback 与外部 J
       expect(addedRow.startsWith('\x1b[48;2;17;34;17m ')).toBe(true)
       expect(removedRow).not.toContain('\x1b[48;2;68;34;34m')
       expect(addedRow).not.toContain('\x1b[48;2;34;68;34m')
+
+      // 3) 显式配置 layout: 'unified' 时，即使宽屏 140 列也保持单栏；配置 splitMinWidth: 80 时 90 列触发双栏
+      writeFileSync(
+        join(dir, 'settings.json'),
+        JSON.stringify({ '@jl-org/pi-exts': { diffHighlight: { layout: 'unified' } } }),
+      )
+      const unifiedReg = vi.fn()
+      diffHighlight({ registerToolRenderer: unifiedReg } as unknown as ExtensionAPI)
+      const unifiedWrapped = (unifiedReg.mock.calls[0]![0] as ToolRendererResolver)(
+        'edit',
+        () => createEditToolDefinition(process.cwd()) as unknown as ToolRenderers,
+      )!
+      const unifiedCtx = { ...ctx, state: {} }
+      const unifiedCall = unifiedWrapped.renderCall!(unifiedCtx.args, darkTheme, unifiedCtx)
+      unifiedWrapped.renderResult!(
+        { content: [{ type: 'text', text: 'ok' }], details: { diff: '-1 a\n+1 b', firstChangedLine: 1 } },
+        { expanded: false, isPartial: false },
+        darkTheme,
+        unifiedCtx,
+      )
+      const unifiedRow = unifiedCall.render(140).find((l) => stripTerminalSequences(l).includes('-1 a'))!
+      expect(stripTerminalSequences(unifiedRow)).not.toContain('+1 b')
+
+      writeFileSync(
+        join(dir, 'settings.json'),
+        JSON.stringify({ '@jl-org/pi-exts': { diffHighlight: { layout: 'auto', splitMinWidth: 80 } } }),
+      )
+      const customWidthReg = vi.fn()
+      diffHighlight({ registerToolRenderer: customWidthReg } as unknown as ExtensionAPI)
+      const customWidthWrapped = (customWidthReg.mock.calls[0]![0] as ToolRendererResolver)(
+        'edit',
+        () => createEditToolDefinition(process.cwd()) as unknown as ToolRenderers,
+      )!
+      const customWidthCtx = { ...ctx, state: {} }
+      const customWidthCall = customWidthWrapped.renderCall!(customWidthCtx.args, darkTheme, customWidthCtx)
+      customWidthWrapped.renderResult!(
+        { content: [{ type: 'text', text: 'ok' }], details: { diff: '-1 a\n+1 b', firstChangedLine: 1 } },
+        { expanded: false, isPartial: false },
+        darkTheme,
+        customWidthCtx,
+      )
+      const customSplitRow = customWidthCall.render(90).find((l) => stripTerminalSequences(l).includes('-1 a'))!
+      expect(stripTerminalSequences(customSplitRow)).toContain('+1 b')
+      expect(stripTerminalSequences(customSplitRow)).toContain('│')
     }
     finally {
       rmSync(dir, { recursive: true, force: true })

@@ -1,17 +1,19 @@
 /**
- * edit 工具 diff 语法高亮
+ * edit 工具 diff 语法高亮与宽度自适应单栏/双栏渲染
  *
  * 通过 registerToolRenderer 仅覆写 edit 的展示层（不接管执行逻辑）：
+ * - 默认根据可用宽度自动切换双栏（Side-by-Side）与单栏（Unified）diff，可配置 layout 与 splitMinWidth
  * - 默认将外层卡片从 toolSuccessBg 绿底改为中性底色 toolPendingBg（可配置）
- * - diff 增/删行默认参照 vv-git.nvim 配色铺满整行全宽（深/浅色、混合比、外层底色、词级对比、Tab 宽度、语言映射均可配置）
- * - 兼容 renderShell: 'self' 及 tool-icons（无论两者加载顺序如何）
+ * - diff 增/删行默认参照 vv-git.nvim 配色（单栏铺满卡片全宽，双栏落在卡片边框内对称对齐）
+ * - 兼容 renderShell: 'self'、tool-group 及 tool-icons（无论加载顺序如何）
  *
  * 完整配置项与默认值见 ./config.ts（读取 ~/.pi/agent/settings.json 或 <cwd>/.pi/settings.json 的 "@jl-org/pi-exts".diffHighlight 键）
  */
 import type { EditToolDetails, ExtensionAPI, Theme, ToolRenderers } from '@earendil-works/pi-coding-agent'
 import { Box, type Component, Spacer, Text } from '@earendil-works/pi-tui'
 import { type DiffHighlightConfig, loadConfig } from './config'
-import { createFullBleedBoxBgFn, HighlightedDiff, resolveContainerBgAnsi, resolveDiffPalette } from './render'
+import { createFullBleedBoxBgFn, resolveContainerBgAnsi, resolveDiffPalette } from './render'
+import { HighlightedDiff } from './split'
 
 const diffComponents = new WeakMap<EditCallBox, HighlightedDiff>()
 
