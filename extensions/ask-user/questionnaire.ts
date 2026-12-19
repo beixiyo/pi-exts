@@ -2,6 +2,7 @@
 import type { Theme } from '@earendil-works/pi-coding-agent'
 import type { AutocompleteProvider, Component, Focusable, KeybindingsManager, TUI } from '@earendil-works/pi-tui'
 import { Key, matchesKey, Text } from '@earendil-works/pi-tui'
+import { formatKeyHint } from '../../lib/key-hints'
 import { type Answer, AskUserSelectComponent, type OneQuestion } from './dialog'
 import { formatKeys } from './keys'
 
@@ -89,8 +90,12 @@ export class AskUserQuestionnaire implements Component, Focusable {
         + theme.fg('accent', formatKeys([...kb.getKeys('tui.select.confirm'), ...kb.getKeys('tui.input.submit')]))
         + theme.fg('dim', this.config.review ? ' confirm / review on last field' : ' confirm / submit on last question')
       : ''
-    const skip = this.config.review?.optional?.has(this.currentIndex) ? theme.fg('dim', ' · Alt+↓ skip') : ''
-    const decline = this.config.review ? theme.fg('dim', ' · Alt+D decline form') : ''
+    const skip = this.config.review?.optional?.has(this.currentIndex)
+      ? theme.fg('dim', ' · ') + formatKeyHint(theme, 'Alt+↓', 'skip')
+      : ''
+    const decline = this.config.review
+      ? theme.fg('dim', ' · ') + formatKeyHint(theme, 'Alt+D', 'decline form')
+      : ''
     return [
       ...banner,
       ...new Text(theme.fg('dim', progress) + hint + skip + decline, 1, 0).render(width),

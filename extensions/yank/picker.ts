@@ -4,6 +4,7 @@
 import type { ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 import { DynamicBorder, getSelectListTheme } from '@earendil-works/pi-coding-agent'
 import { Container, fuzzyFilter, SelectList, Text } from '@earendil-works/pi-tui'
+import { formatKeyHintsBar } from '../../lib/key-hints'
 import { CONFIG, MODES, type YankMode } from './config'
 import { toDisplay, visibleUnits } from './display'
 import type { YankUnit } from './history'
@@ -19,7 +20,19 @@ export function pickUnit(ctx: ExtensionCommandContext, units: YankUnit[]): Promi
     const container = new Container()
     const topBorder = new DynamicBorder((s: string) => theme.fg('accent', s))
     const title = new Text(theme.fg('accent', theme.bold(' Yank — pick content to copy')), 1, 0)
-    const help = new Text(theme.fg('dim', ' ↑↓ select · ←→ expand · Tab mode · type filter · ⌃U clear · ⏎ copy · esc cancel'), 1, 0)
+    const help = new Text(
+      formatKeyHintsBar(theme, [
+        ['↑↓', 'select'],
+        ['←→', 'expand'],
+        ['Tab', 'mode'],
+        ['type', 'filter'],
+        ['⌃U', 'clear'],
+        ['⏎', 'copy'],
+        ['esc', 'cancel'],
+      ]),
+      1,
+      0,
+    )
     const bottomBorder = new DynamicBorder((s: string) => theme.fg('accent', s))
 
     /** 依据当前模式 + 展开状态 + filter 重建列表与状态行
