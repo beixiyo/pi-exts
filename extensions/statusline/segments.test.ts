@@ -8,7 +8,12 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./config', () => ({
+  HEX_RE: /^#[0-9a-fA-F]{6}$/,
   CONFIG: {
+    left: [],
+    right: [],
+    separator: { left: ' · ', right: '  ', color: 'dim' },
+    statusRow: { enabled: true, color: 'muted' },
     hiddenStatusKeys: [],
     contextStyle: 'pct-used',
     labels: { ctx: 'ctx', used: 'used', thinking: 'thinking', noModel: 'no-model' },
@@ -16,10 +21,11 @@ vi.mock('./config', () => ({
   debug: () => {},
 }))
 
-import type { ReadonlyFooterDataProvider } from '@earendil-works/pi-coding-agent'
+import type { ReadonlyFooterDataProvider, Theme } from '@earendil-works/pi-coding-agent'
 import type { QuotaSegment } from '../../lib/quota'
 import { CONFIG } from './config'
-import { contextText, createRightTexts, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText } from './segments'
+import { createRender } from './render'
+import { contextText, createRightTexts, createStatusItems, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText, type StatusTone } from './segments'
 
 const QUOTA: QuotaSegment[] = [
   { provider: 'zai', text: '5h 12% used', pct: 12 },
@@ -170,5 +176,27 @@ describe('扩展状态独立行', () => {
     finally {
       ;(CONFIG as unknown as { hiddenStatusKeys: string[] }).hiddenStatusKeys = []
     }
+  })
+
+  it('createStatusItems + createRender 支持按 key 原位应用主题语义色且仍剥离原始 ANSI', () => {
+    const tones = new Map<string, StatusTone>([['schedule', 'warning']])
+    const items = createStatusItems(
+      footerData({
+        other: '\x1b[31mraw red\x1b[0m',
+        schedule: '⏱ 1 job · ping due (typing) · /schedule',
+      }),
+      (key) => tones.get(key),
+    )
+
+    const taggedTheme = {
+      fg: (color: string, text: string) => `<${color}>${text}</${color}>`,
+    } as unknown as Theme
+    const render = createRender(taggedTheme, () => [], () => [], items)
+    const lines = render(120)
+
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toContain('<muted>raw red</muted>')
+    expect(lines[1]).toContain('<warning>⏱ 1 job · ping due (typing) · /schedule</warning>')
+    expect(lines[1]).not.toContain('\x1b[31m')
   })
 })

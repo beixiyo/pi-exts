@@ -21,7 +21,20 @@ import { fetchQuotas, type QuotaSegment } from '../../lib/quota'
 import { SessionBadgeEditor } from './badge'
 import { CONFIG } from './config'
 import { createRender } from './render'
-import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusTexts } from './segments'
+import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusTone } from './segments'
+
+const STATUS_TONES = new Set<StatusTone>(['accent', 'warning', 'error', 'success'])
+
+function parseStatusTonePayload(payload: unknown): { key: string; tone?: StatusTone } | undefined {
+  if (!payload || typeof payload !== 'object') return undefined
+  const { key, tone } = payload as { key?: unknown; tone?: unknown }
+  if (typeof key !== 'string' || !key) return undefined
+  if (tone === undefined || tone === null) return { key, tone: undefined }
+  if (typeof tone === 'string' && STATUS_TONES.has(tone as StatusTone)) {
+    return { key, tone: tone as StatusTone }
+  }
+  return undefined
+}
 
 function parseAcpUsageUpdate(payload: unknown): AcpContextUsage | undefined {
   if (!payload || typeof payload !== 'object') return undefined
@@ -46,6 +59,7 @@ export default function(pi: ExtensionAPI) {
   let lastFetch = 0
   let fetching = false
   let fetchSeq = 0
+  const statusTones = new Map<string, StatusTone>()
   /** 当前会话上下文（session_start 后可用），refreshQuota 读它的 model.provider / model.id */
   let currentCtx: ExtensionContext | undefined
 
@@ -78,6 +92,7 @@ export default function(pi: ExtensionAPI) {
     if (ctx.mode !== 'tui') return
     currentCtx = ctx
     acpContextUsage = undefined
+    statusTones.clear()
     void refreshQuota()
 
     // 输入框徽标：延迟一拍包装。局部扩展先于 package（pi-vim 等）初始化，
@@ -98,8 +113,8 @@ export default function(pi: ExtensionAPI) {
 
       const leftTexts = createLeftTexts(ctx, footerData)
       const rightTexts = createRightTexts(ctx, () => quota, () => acpContextUsage)
-      const statusTexts = createStatusTexts(footerData)
-      const render = createRender(theme, leftTexts, rightTexts, statusTexts)
+      const statusItems = createStatusItems(footerData, (key) => statusTones.get(key))
+      const render = createRender(theme, leftTexts, rightTexts, statusItems)
 
       return { render, invalidate() {}, dispose }
     })
@@ -125,10 +140,25 @@ export default function(pi: ExtensionAPI) {
     void refreshQuota(true)
   })
 
+  // 扩展状态独立行语义色：允许扩展按 key 声明主题色（不绕过文本 ANSI 清洗）
+  pi.events.on('statusline:status-tone', (payload) => {
+    const parsed = parseStatusTonePayload(payload)
+    if (!parsed) return
+    const prev = statusTones.get(parsed.key)
+    if (prev === parsed.tone) return
+    if (parsed.tone) statusTones.set(parsed.key, parsed.tone)
+    else statusTones.delete(parsed.key)
+    requestRender?.()
+  })
+
   // 分支切换会重置 ACP 后端会话，清除旧会话的上下文缓存
   pi.on('session_tree', (event) => {
     if (event.oldLeafId === event.newLeafId) return
     acpContextUsage = undefined
     requestRender?.()
+  })
+
+  pi.on('session_shutdown', () => {
+    statusTones.clear()
   })
 }

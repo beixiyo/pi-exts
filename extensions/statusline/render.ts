@@ -6,16 +6,16 @@ import type { Theme } from '@earendil-works/pi-coding-agent'
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
 import { autoResolve, colorize } from './colors'
 import { CONFIG, type LeftSegmentType, type RightSegmentType } from './config'
-import type { RightSegmentPart } from './segments'
+import type { RightSegmentPart, StatusRowItem } from './segments'
 
 /** 构造 footer 渲染函数
  * color 随段带出：auto 在 normal 档按展开后的段序轮换色板；
- * statusTexts 取扩展状态独立行文本（空数组时不占行） */
+ * statusTexts 取扩展状态独立行条目（空数组时不占行，支持按项指定语义 tone） */
 export function createRender(
   theme: Theme,
   leftTexts: (type: LeftSegmentType) => string[],
   rightTexts: (type: RightSegmentType) => RightSegmentPart[],
-  statusTexts: () => string[],
+  statusTexts: () => ReadonlyArray<string | StatusRowItem>,
 ): (width: number) => string[] {
   return (width: number): string[] => {
     // ── 主行左侧：遍历声明，无数据段跳过（左侧不允许 'auto'，index 固定 0 即可）──
@@ -41,11 +41,16 @@ export function createRender(
     }
     main ??= truncateToWidth(left, width, '')
 
-    // ── 扩展状态独立行：有状态才渲染，统一配色，不与主行互相挤压 ──
+    // ── 扩展状态独立行：有状态才渲染，默认统一配色，支持单项按语义 tone 原位变色 ──
     if (CONFIG.statusRow.enabled) {
-      const texts = statusTexts()
-      if (texts.length > 0) {
-        const line = colorize(theme, CONFIG.statusRow.color, ' ' + texts.join('  '))
+      const items = statusTexts()
+      if (items.length > 0) {
+        const sep = colorize(theme, CONFIG.statusRow.color, '  ')
+        const rendered = items.map((item) => {
+          if (typeof item === 'string') return colorize(theme, CONFIG.statusRow.color, item)
+          return colorize(theme, item.tone ?? CONFIG.statusRow.color, item.text)
+        })
+        const line = colorize(theme, CONFIG.statusRow.color, ' ') + rendered.join(sep)
         return [main, truncateToWidth(line, width, '…')]
       }
     }

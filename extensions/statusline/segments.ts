@@ -90,14 +90,36 @@ export function sanitizeStatusText(text: string): string {
     .trim()
 }
 
-/** 构造扩展状态独立行取文本函数：hiddenStatusKeys 过滤 + 清洗，
- * 无可显示状态时返回空数组（footer 不占行） */
-export function createStatusTexts(footerData: ReadonlyFooterDataProvider): () => string[] {
+/** 扩展状态独立行的一条清洗后状态项（可选由扩展经事件声明主题语义色） */
+export type StatusTone = 'accent' | 'warning' | 'error' | 'success'
+
+export interface StatusRowItem {
+  key: string
+  text: string
+  tone?: StatusTone
+}
+
+/** 构造扩展状态独立行条目取数函数：hiddenStatusKeys 过滤 + 清洗 + 可选语义色 */
+export function createStatusItems(
+  footerData: ReadonlyFooterDataProvider,
+  getTone?: (key: string) => StatusTone | undefined,
+): () => StatusRowItem[] {
   return () =>
     [...footerData.getExtensionStatuses()]
       .filter(([key]) => !CONFIG.hiddenStatusKeys.includes(key))
-      .map(([, status]) => sanitizeStatusText(status))
-      .filter((text) => text.length > 0)
+      .map(([key, status]) => ({
+        key,
+        text: sanitizeStatusText(status),
+        tone: getTone?.(key),
+      }))
+      .filter((item) => item.text.length > 0)
+}
+
+/** 构造扩展状态独立行取文本函数：hiddenStatusKeys 过滤 + 清洗，
+ * 无可显示状态时返回空数组（footer 不占行） */
+export function createStatusTexts(footerData: ReadonlyFooterDataProvider): () => string[] {
+  const items = createStatusItems(footerData)
+  return () => items().map((item) => item.text)
 }
 
 /** 构造右侧段取文本与用量百分比函数（可一扩多），无数据返回空数组
