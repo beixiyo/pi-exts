@@ -6,7 +6,7 @@ import type { Theme } from '@earendil-works/pi-coding-agent'
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
 import { autoResolve, colorize } from './colors'
 import { CONFIG, type LeftSegmentType, type RightSegmentType } from './config'
-import type { RightSegmentPart, StatusRowItem } from './segments'
+import type { RightSegmentPart, StatusRowItem, StatusSpan, StatusTone } from './segments'
 
 /** 构造 footer 渲染函数
  * color 随段带出：auto 在 normal 档按展开后的段序轮换色板；
@@ -55,17 +55,41 @@ export function createRender(
   }
 }
 
+function collectSpanMatches(text: string, spans: readonly StatusSpan[]) {
+  const found: Array<{ start: number; end: number; tone: StatusTone }> = []
+  for (const span of spans) {
+    const start = text.indexOf(span.target)
+    if (start >= 0) found.push({ start, end: start + span.target.length, tone: span.tone })
+  }
+  found.sort((a, b) => a.start - b.start || b.end - a.end)
+  const kept: typeof found = []
+  let cursor = 0
+  for (const match of found) {
+    // 跳过与已着色片段重叠的匹配，避免重复输出文本或错位
+    if (match.start < cursor) continue
+    kept.push(match)
+    cursor = match.end
+  }
+  return kept
+}
+
 function renderStatusItem(theme: Theme, item: string | StatusRowItem) {
   const base = CONFIG.statusRow.color
   if (typeof item === 'string') return colorize(theme, base, item)
-  const { text, tone, target } = item
-  if (!tone || !target) return colorize(theme, tone ?? base, text)
+  const { text, tone, spans } = item
+  if (!spans?.length) return colorize(theme, tone ?? base, text)
 
-  // 颜色事件和状态文本可能先后到达；不匹配时保持默认色，不能把整项误标为错误
-  const start = text.indexOf(target)
-  if (start < 0) return colorize(theme, base, text)
-  const end = start + target.length
-  return colorize(theme, base, text.slice(0, start))
-    + colorize(theme, tone, text.slice(start, end))
-    + colorize(theme, base, text.slice(end))
+  // 颜色事件和状态文本可能先后到达；无匹配片段时保持默认色，不能把整项误标为异常
+  const matches = collectSpanMatches(text, spans)
+  if (!matches.length) return colorize(theme, base, text)
+
+  let out = ''
+  let cursor = 0
+  for (const match of matches) {
+    if (match.start > cursor) out += colorize(theme, base, text.slice(cursor, match.start))
+    out += colorize(theme, match.tone, text.slice(match.start, match.end))
+    cursor = match.end
+  }
+  if (cursor < text.length) out += colorize(theme, base, text.slice(cursor))
+  return out
 }

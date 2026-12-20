@@ -9,7 +9,7 @@ const actions = [
   { value: 'logs ', label: 'logs <id>', description: 'Open task output' },
   { value: 'update ', label: 'update <id> autoCheck on|off', description: 'Enable or disable periodic agent checks' },
   { value: 'kill ', label: 'kill <id>', description: 'Stop a running task' },
-  { value: 'clear', label: 'clear', description: 'Remove finished tasks from the list' },
+  { value: 'clear', label: 'clear', description: 'Hide finished tasks; keep logs and pending notifications' },
   { value: '-- ', label: '-- <command>', description: 'Run a command that starts with a reserved word' },
 ]
 
@@ -65,7 +65,7 @@ export function createBgCommand(getRegistry: () => TaskRegistry) {
           }
           case 'clear':
             if (rest) throw new Error('Usage: /bg clear')
-            return ctx.ui.notify(`Cleared ${registry.clear()} finished tasks. Logs kept.`, 'info')
+            return ctx.ui.notify(`Cleared ${registry.clear()} finished tasks from the list. Logs and pending notifications kept.`, 'info')
           case 'help':
             return ctx.ui.notify(
               ['/bg <command> — Start in the background', ...actions.map((item) => `/bg ${item.label} — ${item.description}`)].join('\n'),

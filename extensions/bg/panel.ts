@@ -196,7 +196,7 @@ export function createPanel({ registry, task: initialTask, tui, theme, keys, don
       if (!items.length) body.push(theme.fg('muted', ' No tasks yet. Start one with /bg <command>'))
       for (const item of items.slice(startIndex, startIndex + pageSize)) {
         const active = item === selected
-        const mark = !isActive(item.state) && !item.state.seen ? '•' : ' '
+        const mark = !isActive(item.state) && item.state.visibility === 'unread' ? '•' : ' '
         const badge = taskBadge(theme, item.state.status)
         const left = `${active ? '›' : ' '}${mark} ${badge} ${item.name}`
         const right = theme.fg('dim', `${width >= 60 ? `${item.id}  ` : ''}${taskStatus(item)} · ${elapsed(item)}`)

@@ -3,8 +3,8 @@ import { Text } from '@earendil-works/pi-tui'
 import { createBgCommand } from './command'
 import { loadConfig } from './config'
 import { plainText } from './logs'
-import { type Task, TaskRegistry } from './registry'
-import { progressLine, summarize, taskBadge, taskLine } from './renderer'
+import { TaskRegistry } from './registry'
+import { type CompletionItem, formatCompletionMessage, progressLine, renderCompletions, summarize, taskBadge, taskLine } from './renderer'
 import { createBgTool } from './tool'
 
 const CHECK = 'pi-exts:bg-check'
@@ -29,12 +29,8 @@ export default function bg(pi: ExtensionAPI) {
     const summary = expanded || details.length === 1 ? details.join('\n') : `${details.length} running tasks`
     return new Text(taskBadge(theme, 'running', `Check · ${plainText(summary)}`), 0, 0)
   })
-  pi.registerMessageRenderer<Completion>(FINISHED, (message, { expanded }, theme) => {
-    const result = message.details
-    if (!result) return undefined
-    const title = taskBadge(theme, result.status, plainText(result.summary))
-    const file = expanded ? `\n${theme.fg('dim', plainText(result.file))}` : ''
-    return new Text(title + file, 0, 0)
+  pi.registerMessageRenderer<CompletionPayload>(FINISHED, (message, { expanded }, theme) => {
+    return renderCompletions(readCompletions(message.details), expanded, theme)
   })
 
   pi.on('session_start', (_event, ctx) => {
@@ -48,9 +44,9 @@ export default function bg(pi: ExtensionAPI) {
       shell: { cwd: ctx.cwd, shellPath, shellCommandPrefix },
       changed() {
         if (!config.showStatus || !ctx.hasUI || current !== registry) return
-        const { text, tone, target } = summarize(registry.list())
-        pi.events.emit('statusline:status-tone', { key: STATUS_KEY, tone, target })
-        ctx.ui.setStatus(STATUS_KEY, text ? `bg · ${text}` : undefined)
+        const { text, spans } = summarize(registry.list())
+        pi.events.emit('statusline:status-tone', { key: STATUS_KEY, spans: spans.length ? spans : undefined })
+        ctx.ui.setStatus(STATUS_KEY, text ? `/bg · ${text}` : undefined)
       },
       canCheck: () => current === registry && ctx.isIdle() && !ctx.hasPendingMessages(),
       check(tasks) {
@@ -62,25 +58,34 @@ export default function bg(pi: ExtensionAPI) {
           details: lines,
         }, { deliverAs: 'followUp', triggerTurn: true })
       },
-      completed(task, source) {
-        const status = task.state.status
-        const summary = taskLine(task)
-        if (source === 'user') {
-          ctx.ui.notify(summary, status === 'failed' ? 'error' : 'info')
+      completed(tasks, target) {
+        if (target === 'user') {
+          for (const task of tasks) {
+            ctx.ui.notify(taskLine(task), task.state.status === 'failed' ? 'error' : 'info')
+          }
           return
         }
-        pi.sendMessage<Completion>({
+        const items: CompletionItem[] = tasks.map((task) => ({
+          status: task.state.status,
+          summary: taskLine(task),
+          file: task.log.file,
+        }))
+        pi.sendMessage<CompletionItem[]>({
           customType: FINISHED,
           display: true,
-          content: `Background task ${summary}\nLog: ${task.log.file}`,
-          details: { status, summary, file: task.log.file },
-        }, { deliverAs: 'followUp', triggerTurn: true })
+          content: formatCompletionMessage(tasks),
+          details: items,
+        }, { deliverAs: 'followUp', triggerTurn: target === 'agent' })
       },
       warn(message) {
         ctx.ui.notify(`Background tasks: ${message}`, 'warning')
       },
     })
     current = registry
+  })
+
+  pi.on('agent_settled', ({ aborted }) => {
+    current?.flushNotifications(aborted ? 'context' : 'agent')
   })
 
   pi.on('session_shutdown', async (_event, ctx) => {
@@ -95,8 +100,10 @@ export default function bg(pi: ExtensionAPI) {
   })
 }
 
-interface Completion {
-  status: Task['state']['status']
-  summary: string
-  file: string
+// 兼容旧会话日志中已持久化的单对象 details
+type CompletionPayload = CompletionItem | CompletionItem[]
+
+function readCompletions(details: CompletionPayload | undefined): CompletionItem[] {
+  if (!details) return []
+  return Array.isArray(details) ? details : [details]
 }

@@ -1,4 +1,12 @@
-import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext, ExtensionToolContext, KeybindingsManager, Theme } from '@earendil-works/pi-coding-agent'
+import type {
+  ExtensionAPI,
+  ExtensionCommandContext,
+  ExtensionContext,
+  ExtensionToolContext,
+  KeybindingsManager,
+  MessageRenderer,
+  Theme,
+} from '@earendil-works/pi-coding-agent'
 import { getKeybindings, stripTerminalSequences, type TUI, visibleWidth } from '@earendil-works/pi-tui'
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,7 +18,24 @@ import type { createPanel } from './panel'
 import { renderOutput } from './renderer'
 import type { createBgTool } from './tool'
 
-const theme = { fg: (_: string, text: string) => text, bold: (text: string) => text } as Theme
+const theme = {
+  fg: (_: string, text: string) => text,
+  bg: (_: string, text: string) => text,
+  bold: (text: string) => text,
+} as Theme
+
+const BG_ANSI: Record<string, string> = {
+  toolErrorBg: '\x1b[48;2;51;32;42m',
+  selectedBg: '\x1b[48;2;49;50;68m',
+  customMessageBg: '\x1b[48;2;34;34;54m',
+}
+
+const styledTheme = {
+  fg: (_: string, text: string) => text,
+  bg: (color: string, text: string) => `${BG_ANSI[color] ?? ''}${text}\x1b[49m`,
+  getBgAnsi: (color: string) => BG_ANSI[color] ?? '',
+  bold: (text: string) => text,
+} as unknown as Theme
 
 function setup(mode: ExtensionContext['mode'] = 'tui') {
   const root = mkdtempSync(join(tmpdir(), 'pi-bg-window-'))
@@ -22,13 +47,14 @@ function setup(mode: ExtensionContext['mode'] = 'tui') {
   const setActiveTools = vi.fn()
   const tools: ReturnType<typeof createBgTool>[] = []
   const commands = new Map<string, ReturnType<typeof createBgCommand>>()
+  const messageRenderers = new Map<string, MessageRenderer<unknown>>()
   const api = {
     getSettings: () => ({ shellCommandPrefix: 'export BG_TEST_LABEL=project' }),
     getActiveTools: () => ['bg', 'read'],
     setActiveTools,
     registerCommand: commands.set.bind(commands),
     registerTool: (tool: ReturnType<typeof createBgTool>) => tools.push(tool),
-    registerMessageRenderer: vi.fn(),
+    registerMessageRenderer: (type: string, renderer: MessageRenderer<unknown>) => messageRenderers.set(type, renderer),
     sendMessage,
     on: hooks.set.bind(hooks),
     events: { emit },
@@ -51,6 +77,7 @@ function setup(mode: ExtensionContext['mode'] = 'tui') {
   const hasPendingMessages = vi.fn(() => false)
   const ctx = { ui, mode, hasUI: true, cwd: root, isIdle, hasPendingMessages } as unknown as ExtensionCommandContext & ExtensionToolContext
   const start = () => hooks.get('session_start')!({}, ctx)
+  const settle = (aborted = false) => hooks.get('agent_settled')!({ aborted }, ctx)
   const close = () => hooks.get('session_shutdown')!({ reason: 'reload' }, ctx)
   start()
   onTestFinished(async () => {
@@ -72,6 +99,8 @@ function setup(mode: ExtensionContext['mode'] = 'tui') {
     command,
     close,
     start,
+    settle,
+    messageRenderers,
     ui,
     sendMessage,
     emit,
@@ -114,8 +143,12 @@ describe('/bg 和 bg 工具', () => {
       triggerTurn: true,
       deliverAs: 'followUp',
     })
-    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', 'bg · 1 failed')
-    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', { key: 'bg', tone: 'error', target: '1 failed' })
+    expect(ui.setStatus).toHaveBeenCalledWith('bg', '/bg · 1 running')
+    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 failed')
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: [{ target: '1 failed', tone: 'error' }],
+    })
     const tail = await execute({ action: 'logs', id, lines: 2 })
     expect(tail.endsWith('[Earlier output omitted]\n8\nproject')).toBe(true)
     const all = await execute({ action: 'logs', id })
@@ -127,10 +160,14 @@ describe('/bg 和 bg 工具', () => {
   })
 
   it('手动命令保留引号和管道，不唤醒模型；清除记录不删文件', async () => {
-    const { command, execute, ui, sendMessage, agent } = setup()
+    const { command, execute, ui, sendMessage, agent, emit } = setup()
     await command(`printf 'a b' | tr a-z A-Z`)
     const id = ui.notify.mock.calls[0][0].split(' ')[1]
-    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', 'bg · 1 done'))
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 done'))
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: [{ target: '1 done', tone: 'success' }],
+    })
     expect(await execute({ action: 'logs', id })).toContain('A B')
     await command(`logs ${id}`)
     expect(ui.setStatus).toHaveBeenLastCalledWith('bg', undefined)
@@ -209,8 +246,13 @@ describe('/bg 和 bg 工具', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1)
     await command(`update ${id} autoCheck off`)
     await execute({ action: 'kill', id })
-    expect(sendMessage.mock.calls.map(([message]) => message.customType)).toEqual(['pi-exts:bg-check', 'pi-exts:bg-finished'])
+    expect(sendMessage.mock.calls.map(([message]) => message.customType)).toEqual(['pi-exts:bg-check'])
     await expect(execute({ action: 'update', id, autoCheck: true })).rejects.toThrow('not running')
+    const shortReceipt = await execute({ action: 'run', command: 'printf ok', autoCheck: false })
+    const shortId = shortReceipt.split(' ')[1]
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
+    expect(sendMessage.mock.calls[1][0].customType).toBe('pi-exts:bg-finished')
+    expect(sendMessage.mock.calls[1][0].content).toContain(shortId)
   })
 
   it('忙时不积压检查，空闲时只唤醒一次并重新核对开关和结束状态', async () => {
@@ -265,7 +307,7 @@ describe('/bg 和 bg 工具', () => {
     const { command, key, render, done, ui } = setup()
     await command('printf ready')
     const id = ui.notify.mock.calls[0][0].split(' ')[1]
-    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', 'bg · 1 done'))
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 done'))
     await command('')
     const list = render(60)
     expect(list[0]).toBe('─'.repeat(60))
@@ -288,7 +330,7 @@ describe('/bg 和 bg 工具', () => {
   it('在 80×24 显示最新日志和操作提示，滚动、恢复跟随、缩放后位置正确', async () => {
     const { command, key, render, panelSize, ui } = setup()
     await command(`node -e 'for(let i=1;i<=80;i++) console.log("测试输出-"+i)'`)
-    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', 'bg · 1 done'))
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 done'))
     await command('')
     key('\r')
     await vi.waitFor(() => expect(render().join('\n')).toContain('测试输出-80'))
@@ -325,6 +367,196 @@ describe('/bg 和 bg 工具', () => {
     key('\r')
     await vi.waitFor(async () => expect(await execute({ action: 'status', id: original })).toContain('stopped'))
     expect(await execute({ action: 'status', id: newcomer })).toContain('running')
+  })
+
+  it('底部状态栏保留 /bg 前缀，并同时上报运行中与失败计数配色；仅已停止时清空高亮片段', async () => {
+    const { execute, command, ui, emit } = setup()
+    const runningId = (await execute({ action: 'run', command: longCommand })).split(' ')[1]
+    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 running')
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: [{ target: '1 running', tone: 'warning' }],
+    })
+    const failedId = (await execute({ action: 'run', command: 'exit 1' })).split(' ')[1]
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 running · 1 failed'))
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: [
+        { target: '1 running', tone: 'warning' },
+        { target: '1 failed', tone: 'error' },
+      ],
+    })
+    await execute({ action: 'kill', id: runningId })
+    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 failed · 1 stopped')
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: [{ target: '1 failed', tone: 'error' }],
+    })
+    await command(`logs ${failedId}`)
+    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 stopped')
+    expect(emit).toHaveBeenLastCalledWith('statusline:status-tone', {
+      key: 'bg',
+      spans: undefined,
+    })
+  })
+
+  it('忙时完成的多个模型任务合并成一条通知，跳过结束后已读日志和主动停止的任务', async () => {
+    const { execute, isIdle, settle, sendMessage } = setup()
+    isIdle.mockReturnValue(false)
+    const runWhileBusy = async (name: string, cmd: string) => (await execute({ action: 'run', name, command: cmd })).split(' ')[1]
+    const seenWhileRunning = await runWhileBusy('ReadEarly', `node -e 'setTimeout(() => console.log("late"), 200)'`)
+    await execute({ action: 'logs', id: seenWhileRunning })
+    const readAfterDone = await runWhileBusy('AlreadyRead', 'printf done')
+    const unreadFailed = await runWhileBusy('UnreadFail', 'exit 3')
+    const killed = await runWhileBusy('Killed', longCommand)
+    await vi.waitFor(async () => {
+      expect(await execute({ action: 'status', id: readAfterDone })).toContain('completed')
+      expect(await execute({ action: 'status', id: unreadFailed })).toContain('failed')
+      expect(await execute({ action: 'status', id: seenWhileRunning })).toContain('completed')
+    })
+    await execute({ action: 'logs', id: readAfterDone })
+    await execute({ action: 'kill', id: killed })
+    expect(sendMessage).not.toHaveBeenCalled()
+
+    isIdle.mockReturnValue(true)
+    settle()
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    const [message] = sendMessage.mock.calls[0]
+    expect(message.customType).toBe('pi-exts:bg-finished')
+    expect(message.content).toContain('2 background tasks finished (1 completed, 1 failed)')
+    expect(message.content).toContain(seenWhileRunning)
+    expect(message.content).toContain(unreadFailed)
+    expect(message.content).not.toContain(readAfterDone)
+    expect(message.content).not.toContain(killed)
+    settle()
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it('Esc 时把积压结果一次写入会话，不在定时器补发；之后完成的任务仍正常唤醒', async () => {
+    const { execute, isIdle, settle, sendMessage, ui } = setupChecks()
+    isIdle.mockReturnValue(false)
+    await execute({ action: 'run', command: 'exit 2' })
+    await execute({ action: 'run', command: 'printf ok' })
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 failed · 1 done'))
+    isIdle.mockReturnValue(true)
+    await settle(true)
+    expect(sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customType: 'pi-exts:bg-finished',
+        display: true,
+        content: expect.stringContaining('2 background tasks finished'),
+      }),
+      expect.objectContaining({ triggerTurn: false }),
+    )
+    vi.advanceTimersByTime(5000)
+    await settle()
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+
+    await execute({ action: 'run', command: 'printf later' })
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
+    expect(sendMessage.mock.calls[1][1].triggerTurn).toBe(true)
+  })
+
+  it('clear 隐藏列表和未读数，不吞掉待发结果；清理前后的任务都能按 ID 读日志', async () => {
+    const { execute, command, ui, isIdle, hasPendingMessages, settle, sendMessage } = setupChecks()
+    isIdle.mockReturnValue(false)
+    const run = async (cmd: string) => (await execute({ action: 'run', command: cmd })).split(' ')[1]
+    const failed = await run('printf error; exit 2')
+    const read = await run('printf checked')
+    await vi.waitFor(() => expect(ui.setStatus).toHaveBeenLastCalledWith('bg', '/bg · 1 failed · 1 done'))
+    await command('clear')
+    expect(ui.setStatus).toHaveBeenLastCalledWith('bg', undefined)
+    expect(await execute({ action: 'status' })).toBe('No background tasks.')
+    await command('clear')
+    expect(ui.notify).toHaveBeenLastCalledWith(expect.stringContaining('Cleared 0'), 'info')
+    expect(await execute({ action: 'logs', id: read })).toContain('checked')
+
+    isIdle.mockReturnValue(true)
+    hasPendingMessages.mockReturnValue(true)
+    await settle()
+    vi.advanceTimersByTime(2000)
+    expect(sendMessage).not.toHaveBeenCalled()
+    hasPendingMessages.mockReturnValue(false)
+    vi.advanceTimersByTime(1000)
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    const [message, options] = sendMessage.mock.calls[0]
+    expect(options.triggerTurn).toBe(true)
+    expect(message.content).toContain(failed)
+    expect(message.content).not.toContain(read)
+    expect(await execute({ action: 'logs', id: failed })).toContain('error')
+    expect(await execute({ action: 'status' })).toBe('No background tasks.')
+  })
+
+  it('超时已发出终止信号但进程尚未退出时，kill 返回超时失败且不重复通知', async () => {
+    const { execute, isIdle, settle, sendMessage } = setupChecks()
+    isIdle.mockReturnValue(false)
+    const id = (await execute({ action: 'run', command: longCommand, timeoutSeconds: 1 })).split(' ')[1]
+    vi.advanceTimersByTime(1000)
+    expect(await execute({ action: 'kill', id })).toContain('failed: Timed out after 1s')
+    isIdle.mockReturnValue(true)
+    await settle()
+    vi.advanceTimersByTime(2000)
+    expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('合并完成通知按 tool-group 全宽折叠条渲染，展开显示清单和日志路径，兼容旧单对象 details', () => {
+    const { messageRenderers } = setup()
+    const renderFinished = messageRenderers.get('pi-exts:bg-finished')!
+    const items = [
+      { status: 'completed' as const, summary: 'a1 · Build · completed · 3s', file: '/tmp/a1.log' },
+      { status: 'failed' as const, summary: 'f1 · Test 1 · failed (exit 1) · 2s', file: '/tmp/f1.log' },
+      { status: 'failed' as const, summary: 'f2 · Test 2 · failed (exit 1) · 2s', file: '/tmp/f2.log' },
+      { status: 'failed' as const, summary: 'f3 · Test 3 · failed (exit 1) · 2s', file: '/tmp/f3.log' },
+      { status: 'failed' as const, summary: 'f4 · Test 4 · failed (exit 1) · 2s', file: '/tmp/f4.log' },
+      { status: 'stopped' as const, summary: 's1 · Server · stopped · 10s', file: '/tmp/s1.log' },
+    ]
+    const render = (details: unknown, expanded: boolean, width = 80) =>
+      renderFinished({ details } as Parameters<MessageRenderer<unknown>>[0], { expanded, outputPad: 1, keyText: String, keyHint: String }, styledTheme)!.render(
+        width,
+      )
+
+    const collapsed = render(items, false, 80)
+    const collapsedPlain = collapsed.map(stripTerminalSequences)
+    expect(collapsed[1].startsWith(BG_ANSI.toolErrorBg)).toBe(true)
+    expect(collapsedPlain[1]).toContain('▎')
+    expect(collapsedPlain[1]).toContain('6 bg tasks')
+    expect(collapsedPlain[1]).toContain('4 failed')
+    expect(collapsedPlain[1]).toContain('1 done')
+    expect(collapsedPlain[1]).toContain('1 stopped')
+    expect(collapsedPlain.join('\n')).toContain('f1 · Test 1')
+    expect(collapsedPlain.join('\n')).toContain('+1 more failed')
+    expect(collapsedPlain.join('\n')).not.toContain('/tmp/a1.log')
+    expect(collapsedPlain.every((row) => visibleWidth(row) <= 80)).toBe(true)
+
+    const expanded = render(items, true, 80)
+    const expandedPlain = expanded.map(stripTerminalSequences)
+    expect(expanded[1].startsWith(BG_ANSI.toolErrorBg)).toBe(true)
+    expect(expanded[2].startsWith(BG_ANSI.customMessageBg)).toBe(true)
+    expect(expandedPlain.join('\n')).toContain('a1 · Build')
+    expect(expandedPlain.join('\n')).toContain('/tmp/a1.log')
+    expect(expandedPlain.join('\n')).toContain('/tmp/f4.log')
+    expect(expandedPlain.every((row) => visibleWidth(row) <= 80)).toBe(true)
+
+    const longFile = `/tmp/${'nested/'.repeat(12)}failed.log`
+    const longSummary = `test · ${'构建'.repeat(18)} · failed (exit 37) · 42s`
+    const longItems = [{ status: 'failed', summary: longSummary, file: longFile }, items[0]]
+    for (const width of [1, 8, 40, 80, 120]) {
+      const rows = render(longItems, true, width)
+      expect(rows.every((row) => visibleWidth(row) <= width)).toBe(true)
+      if (width < 40) continue
+      const drawer = rows.slice(2).map(stripTerminalSequences)
+      expect(drawer.every((row) => row.startsWith('│'))).toBe(true)
+      const text = drawer.map((row) => row.slice(1).trim()).join('')
+      expect(text).toContain(longFile)
+      expect(text.replaceAll(' ', '')).toContain(longSummary.replaceAll(' ', ''))
+    }
+
+    const allOk = render(items.slice(0, 1).concat([{ status: 'completed', summary: 'a2 · Lint · completed · 1s', file: '/tmp/a2.log' }]), false, 60)
+    expect(allOk[1].startsWith(BG_ANSI.selectedBg)).toBe(true)
+    expect(allOk.map(stripTerminalSequences)[1]).toContain('2 bg tasks')
+
+    const legacy = render({ status: 'completed', summary: 'old · Legacy · completed · 1s', file: '/tmp/old.log' }, true, 80)
+    expect(legacy.map((row) => stripTerminalSequences(row).trimEnd()).join('\n')).toBe('✓ old · Legacy · completed · 1s\n/tmp/old.log')
   })
 
   it('重载时关闭旧进程，不把旧通知送到新会话', async () => {

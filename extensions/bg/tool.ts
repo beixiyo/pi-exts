@@ -3,7 +3,7 @@ import type { ToolDefinition } from '@earendil-works/pi-coding-agent'
 import { Text, truncateToWidth } from '@earendil-works/pi-tui'
 import { Type } from 'typebox'
 import { plainText } from './logs'
-import type { TaskRegistry } from './registry'
+import { isActive, type TaskRegistry } from './registry'
 import { checkLabel, renderOutput, taskLine, taskList, taskOutput } from './renderer'
 
 const parameters = Type.Object({
@@ -44,7 +44,11 @@ export function createBgTool(getRegistry: () => TaskRegistry): ToolDefinition<ty
         text = args.id === undefined ? taskList(registry.list()) : taskLine(registry.resolve(args.id))
       }
       else if (args.action === 'logs') {
-        text = await taskOutput(registry.resolve(args.id), args.lines ?? 100)
+        const task = registry.resolve(args.id)
+        // 读取前就已结束才算看过最终输出；运行中读日志仍保留完成通知
+        const finished = !isActive(task.state)
+        text = await taskOutput(task, args.lines ?? 100)
+        if (finished) registry.markAgentSeen(task)
       }
       else if (args.action === 'update') {
         if (typeof args.autoCheck !== 'boolean') throw new Error('update requires autoCheck: true or false.')
@@ -55,7 +59,7 @@ export function createBgTool(getRegistry: () => TaskRegistry): ToolDefinition<ty
       }
       else if (args.action === 'kill') {
         const task = registry.resolve(args.id)
-        await registry.stop(task)
+        await registry.stop(task, { agentInitiated: true })
         text = taskLine(task)
       }
       else throw new Error('Unknown background task action.')

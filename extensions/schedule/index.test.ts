@@ -118,6 +118,8 @@ function createMockPi(initialNow = BASE_NOW, session = SessionManager.inMemory()
     notifications,
     emittedEvents,
     emit,
+    startCustomRun: (message = sentMessages.at(-1)!.message) => emit('before_agent_start', { messageType: 'custom', message }),
+    startUserRun: () => emit('before_agent_start', { messageType: 'user', prompt: sentUserMessages.at(-1)!.content }),
     setNow: (v: number) => {
       now = v
     },
@@ -208,6 +210,7 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     expect(env.sentMessages).toHaveLength(1)
     expect(env.sentMessages[0]!.message.customType).toBe(TRIGGER_MESSAGE_TYPE)
     expect(env.sentMessages[0]!.options).toEqual({ triggerTurn: true })
+    await env.startCustomRun()
     env.emit('agent_settled', { type: 'agent_settled', aborted: false })
 
     // 4. 策略 A：/schedule 收到纯自然语言时转交当前 Agent（忙碌时自动走 followUp）
@@ -227,6 +230,36 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     expect(env.widgets.at(-1)).toEqual({ key: 'schedule', content: undefined })
   })
 
+  it('同一轮结算时多个扩展同时唤醒，只有对应任务和轮次能写入定时执行结果', async () => {
+    const env = createMockPi()
+    const { engine } = registerScheduleExtension(env.pi, DEFAULTS, { now: env.getNow, enableTimer: false })
+    await env.emit('session_start')
+    engine.createJob({ schedule: '1m', prompt: 'test' })
+    env.setNow(BASE_NOW + 60_000)
+    await env.emit('agent_settled', { aborted: false })
+    const { message } = env.sentMessages[0]!
+
+    for (
+      const unrelated of [
+        { customType: 'pi-exts:bg-finished' },
+        { ...message, details: { ...message.details, jobId: 'another' } },
+        { ...message, details: { ...message.details, runNumber: 2 } },
+      ]
+    ) {
+      await env.startCustomRun(unrelated)
+      expect(engine.isInTriggeredTurn()).toBe(false)
+      await env.emit('agent_settled', { aborted: false })
+      expect(engine.listJobs()[0].history).toEqual([])
+    }
+
+    await env.startCustomRun(message)
+    expect(engine.isInTriggeredTurn()).toBe(true)
+    await env.emit('agent_end', { messages: [{ role: 'assistant', stopReason: 'error', errorMessage: 'API 500' }] })
+    await env.emit('agent_settled', { aborted: false })
+    expect(engine.listJobs()[0]).toMatchObject({ consecutiveErrors: 1, history: [{ outcome: 'error', note: 'API 500' }] })
+    expect(env.sentMessages).toHaveLength(1)
+  })
+
   it('扩展命令只记为已发出，不等待不存在的轮次；模板与技能仍串行等待', async () => {
     const env = createMockPi()
     const { engine } = registerScheduleExtension(env.pi, DEFAULTS, { now: env.getNow, enableTimer: false })
@@ -239,9 +272,11 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     expect(engine.getJob('/schedule list')).toMatchObject({ value: { history: [{ outcome: 'dispatched' }] } })
     expect(engine.tick()).toBe(true)
     expect(engine.tick()).toBe(false)
+    await env.startUserRun()
     env.emit('agent_settled', { aborted: false })
     expect(env.sentUserMessages.map((msg) => msg.content)).toEqual(['/schedule list', '/review src', '/skill:review'])
     expect(engine.tick()).toBe(false)
+    await env.startUserRun()
     env.emit('agent_settled', { aborted: false })
     expect(env.sentMessages).toHaveLength(1)
     expect(engine.getJob('/review src')).toMatchObject({ value: { history: [{ outcome: 'completed' }] } })
@@ -286,6 +321,7 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
         engine.createJob({ schedule: '+1m', prompt: 'tick' })
         env.setNow(env.getNow() + 60_000)
         engine.tick()
+        env.startCustomRun()
         env.emit('agent_settled', { aborted: false })
       }
     }
@@ -312,6 +348,7 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     engine.createJob({ schedule: '10m', prompt: 'keep me' })
     env.setNow(BASE_NOW + 60_000)
     expect(engine.tick()).toBe(true)
+    await env.startCustomRun()
     env.session.branch(beforeRun)
     await env.emit('session_tree')
     await env.emit('agent_settled', { aborted: false })
@@ -344,6 +381,10 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     expect(env.sentUserMessages).toHaveLength(1)
     expect(env.sentUserMessages[0]!.content).toContain('Check ACP status')
     expect(env.sentUserMessages[0]!.options).toEqual({ expandPromptTemplates: false })
+    await env.startCustomRun({ customType: 'pi-exts:bg-finished' })
+    await env.emit('agent_settled', { aborted: true })
+    expect(engine.listJobs()[0]!.history).toEqual([])
+    await env.startUserRun()
     env.emit('agent_settled', { type: 'agent_settled', aborted: false })
     expect(engine.listJobs()[0]!.history[0]?.outcome).toBe('completed')
 
@@ -354,6 +395,7 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
     expect(env.sentUserMessages).toHaveLength(2)
     expect(env.sentUserMessages[1]!.content).toBe('/status')
     expect(env.sentUserMessages[1]!.options).toEqual({ expandPromptTemplates: true })
+    await env.startUserRun()
     env.emit('agent_settled', { type: 'agent_settled', aborted: false })
 
     // 3. ACP 下 /schedule 自然语言：友好 warning 提示，不发 custom 消息也不空转
@@ -481,6 +523,7 @@ describe('会话隔离与调度权', () => {
     await second.emit('session_tree')
     expect(second.engine.tick()).toBe(false)
     expect(first.engine.tick()).toBe(true)
+    await first.startCustomRun()
     await first.emit('agent_settled', { aborted: false })
     await first.emit('session_shutdown')
     await first.emit('session_shutdown')

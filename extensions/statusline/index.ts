@@ -21,18 +21,45 @@ import { fetchQuotas, type QuotaSegment } from '../../lib/quota'
 import { SessionBadgeEditor } from './badge'
 import { CONFIG } from './config'
 import { createRender } from './render'
-import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusStyle, type StatusTone } from './segments'
+import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusSpan, type StatusStyle, type StatusTone } from './segments'
 
 const STATUS_TONES = new Set<StatusTone>(['accent', 'warning', 'error', 'success'])
 
+function parseStatusSpans(raw: unknown): readonly StatusSpan[] | undefined | null {
+  if (raw === undefined || raw === null) return undefined
+  if (!Array.isArray(raw)) return null
+  const spans: StatusSpan[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') return null
+    const { tone, target } = entry as Record<string, unknown>
+    if (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone)) return null
+    if (typeof target !== 'string' || !target) return null
+    spans.push({ tone: tone as StatusTone, target })
+  }
+  return spans.length > 0 ? spans : undefined
+}
+
 function parseStatusTonePayload(payload: unknown): ({ key: string } & StatusStyle) | undefined {
   if (!payload || typeof payload !== 'object') return undefined
-  const { key, tone, target } = payload as Record<string, unknown>
+  const { key, tone, spans } = payload as Record<string, unknown>
   if (typeof key !== 'string' || !key) return undefined
-  if (tone === undefined || tone === null) return { key }
-  if (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone)) return undefined
-  if (target !== undefined && (typeof target !== 'string' || !target)) return undefined
-  return { key, tone: tone as StatusTone, target }
+  if (tone !== undefined && tone !== null && (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone))) return undefined
+  const parsedSpans = parseStatusSpans(spans)
+  if (parsedSpans === null) return undefined
+  return {
+    key,
+    tone: tone === undefined || tone === null ? undefined : tone as StatusTone,
+    spans: parsedSpans,
+  }
+}
+
+function isSameStatusStyle(prev: StatusStyle | undefined, next: StatusStyle): boolean {
+  if (prev?.tone !== next.tone) return false
+  const prevSpans = prev?.spans
+  const nextSpans = next.spans
+  if (prevSpans === nextSpans) return true
+  if (!prevSpans || !nextSpans || prevSpans.length !== nextSpans.length) return false
+  return prevSpans.every((span, index) => span.tone === nextSpans[index]!.tone && span.target === nextSpans[index]!.target)
 }
 
 function parseAcpUsageUpdate(payload: unknown): AcpContextUsage | undefined {
@@ -144,9 +171,8 @@ export default function(pi: ExtensionAPI) {
     const parsed = parseStatusTonePayload(payload)
     if (!parsed) return
     const { key, ...style } = parsed
-    const prev = statusStyles.get(key)
-    if (prev?.tone === style.tone && prev?.target === style.target) return
-    if (style.tone) statusStyles.set(key, style)
+    if (isSameStatusStyle(statusStyles.get(key), style)) return
+    if (style.tone || style.spans?.length) statusStyles.set(key, style)
     else statusStyles.delete(key)
     requestRender?.()
   })

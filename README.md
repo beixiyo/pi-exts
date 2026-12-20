@@ -194,7 +194,11 @@ Type `/bg pnpm dev` to start a server in the current directory and keep chatting
 | `/bg logs <id>` | Open logs directly. Scroll with `↑↓` or page keys, press `f` to follow, `y` to copy the log path, `Esc` to close |
 | `/bg update <id> autoCheck off` | Disable progress checks for this task. Use `on` to enable them without restarting the task |
 | `/bg kill <id>` | Confirm to stop the task. In the panel, press `k` then `Enter` |
-| `/bg clear` | Remove finished tasks from the list without deleting logs or stopping running tasks |
+| `/bg clear` | Hide finished tasks and clear unread counts. Logs, pending notifications and running tasks are unaffected |
+
+**Completion notifications:** Pi follows up immediately when idle. If busy, it waits for queued messages to finish and follows up once for the batch. Tasks Pi stopped or whose final logs it already read do not wake it again
+
+After clearing the list, you can still use `/bg logs <id>` for tasks retained in this window. Pi keeps the last 100 finished tasks by ID, plus any awaiting notification.
 
 **Progress checks:** Tasks started by Pi wake the model every 5 minutes by default. Checks are off by default for manual runs and reruns. Each check uses model quota. If Pi is busy, it waits until idle and checks all due tasks that are still running together.
 

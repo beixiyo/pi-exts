@@ -126,15 +126,16 @@ export function registerScheduleExtension(
       }
       pi.appendEntry(SESSION_CHANGE_TYPE, { sessionId: currentCtx.sessionManager.getSessionId(), ...changes })
     },
-    dispatchTrigger: (_job, content, details, useCommandDispatch) => {
-      if (useCommandDispatch) {
+    triggerMode: () => isAcpModel() ? 'user' : 'custom',
+    dispatchTrigger: (content, details, mode) => {
+      if (mode === 'command') {
         // 与 Pi 的命令分发一致：扩展命令先于模板与 skill 处理，可能永远没有 agent_settled
         const name = content.slice(1).split(' ', 1)[0]
         const extensionCommand = pi.getCommands().some((command) => command.name === name && command.source === 'extension')
         pi.sendUserMessage(content, { expandPromptTemplates: true })
         if (extensionCommand) return 'dispatched'
       }
-      else if (isAcpModel()) {
+      else if (mode === 'user') {
         // ACP 后端通过 collectUserInput 仅发送 role === 'user' 的消息，忽略 custom 消息
         pi.sendUserMessage(content, { expandPromptTemplates: false })
       }
@@ -289,6 +290,14 @@ export function registerScheduleExtension(
   pi.on('ui_prompt_end', () => {
     uiBlocked = false
     engine.tick()
+  })
+
+  pi.on('before_agent_start', (event) => {
+    if (event.messageType === 'user') return engine.onAgentRunStart('user')
+    if (event.message.customType !== TRIGGER_MESSAGE_TYPE) return
+    const details = event.message.details as Partial<ScheduleTriggerDetails> | undefined
+    if (typeof details?.jobId !== 'string' || typeof details.runNumber !== 'number') return
+    engine.onAgentRunStart({ jobId: details.jobId, runNumber: details.runNumber })
   })
 
   pi.on('agent_start', () => {

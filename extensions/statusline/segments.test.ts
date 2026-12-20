@@ -17,15 +17,17 @@ vi.mock('./config', () => ({
     hiddenStatusKeys: [],
     contextStyle: 'pct-used',
     labels: { ctx: 'ctx', used: 'used', thinking: 'thinking', noModel: 'no-model' },
+    badge: { enabled: false, bg: '#4aa5f0', fg: undefined, maxWidth: null },
   },
   debug: () => {},
 }))
 
-import type { ReadonlyFooterDataProvider, Theme } from '@earendil-works/pi-coding-agent'
+import type { ExtensionAPI, ReadonlyFooterDataProvider, Theme } from '@earendil-works/pi-coding-agent'
 import type { QuotaSegment } from '../../lib/quota'
 import { CONFIG } from './config'
+import statusline from './index'
 import { createRender } from './render'
-import { contextText, createRightTexts, createStatusItems, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText } from './segments'
+import { contextText, createRightTexts, createStatusItems, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText, type StatusSpan } from './segments'
 
 const QUOTA: QuotaSegment[] = [
   { provider: 'zai', text: '5h 12% used', pct: 12 },
@@ -199,14 +201,59 @@ describe('扩展状态独立行', () => {
     expect(lines[1]).not.toContain('\x1b[31m')
   })
 
-  it('只给失败计数上色；计数变化时，过期的片段不能把整项染红', () => {
-    const data = footerData({ bg: 'bg · 1 running · \x1b[31m2 failed\x1b[0m · 3 done · 1 stopped' })
-    let target = '2 failed'
-    const items = createStatusItems(data, () => ({ tone: 'error', target }))
-    const theme = { fg: (color: string, text: string) => color === 'error' ? `<red>${text}</red>` : text } as Theme
+  it('支持多个局部着色片段，跳过重叠并避免过期片段误染整项', () => {
+    const data = footerData({ bg: '/bg · 1 running · \x1b[31m2 failed\x1b[0m · 3 done · 1 stopped' })
+    let spans: StatusSpan[] = [
+      { target: '2 failed', tone: 'error' },
+      { target: '1 running', tone: 'warning' },
+      { target: 'running', tone: 'accent' },
+      { target: '3 done', tone: 'success' },
+    ]
+    const items = createStatusItems(data, () => ({ spans }))
+    const theme = { fg: (color: string, text: string) => color === 'muted' ? text : `<${color}>${text}</${color}>` } as Theme
     const render = createRender(theme, () => [], () => [], items)
-    expect(render(100)[1]).toBe(' bg · 1 running · <red>2 failed</red> · 3 done · 1 stopped')
-    target = '1 failed'
-    expect(render(100)[1]).toBe(' bg · 1 running · 2 failed · 3 done · 1 stopped')
+    expect(render(120)[1]).toBe(' /bg · <warning>1 running</warning> · <error>2 failed</error> · <success>3 done</success> · 1 stopped')
+    spans = [{ target: '9 failed', tone: 'error' }]
+    expect(render(120)[1]).toBe(' /bg · 1 running · 2 failed · 3 done · 1 stopped')
+  })
+
+  it('statusline:status-tone 事件支持 spans 更新、去重、非法载荷忽略与清空', async () => {
+    const hooks = new Map<string, (...args: unknown[]) => unknown>()
+    const events = new Map<string, (payload: unknown) => void>()
+    const requestRender = vi.fn()
+    let renderFooter!: (width: number) => string[]
+    const data = {
+      ...footerData({ bg: '/bg · 1 running · 1 failed' }),
+      onBranchChange: () => () => {},
+    } as unknown as ReadonlyFooterDataProvider
+    const theme = { fg: (color: string, text: string) => color === 'muted' ? text : `<${color}>${text}</${color}>` } as Theme
+    const api = {
+      on: hooks.set.bind(hooks),
+      events: { on: events.set.bind(events) },
+    } as unknown as ExtensionAPI
+    statusline(api)
+    await hooks.get('session_start')!({}, {
+      mode: 'tui',
+      ui: {
+        setFooter(factory: (tui: unknown, theme: Theme, footerData: ReadonlyFooterDataProvider) => { render: (width: number) => string[] }) {
+          renderFooter = factory({ requestRender }, theme, data).render
+        },
+      },
+    })
+    const emitTone = events.get('statusline:status-tone')!
+    const valid = { key: 'bg', spans: [{ target: '1 running', tone: 'warning' }, { target: '1 failed', tone: 'error' }] }
+    emitTone(valid)
+    expect(renderFooter(100)[1]).toBe(' /bg · <warning>1 running</warning> · <error>1 failed</error>')
+    expect(requestRender).toHaveBeenCalledTimes(1)
+
+    emitTone({ key: 'bg', spans: [{ target: '1 running', tone: 'warning' }, { target: '1 failed', tone: 'error' }] })
+    emitTone({ key: 'bg', spans: [{ target: '', tone: 'warning' }] })
+    emitTone({ key: 'bg', spans: 'bad' })
+    expect(requestRender).toHaveBeenCalledTimes(1)
+    expect(renderFooter(100)[1]).toBe(' /bg · <warning>1 running</warning> · <error>1 failed</error>')
+
+    emitTone({ key: 'bg', spans: [] })
+    expect(requestRender).toHaveBeenCalledTimes(2)
+    expect(renderFooter(100)[1]).toBe(' /bg · 1 running · 1 failed')
   })
 })

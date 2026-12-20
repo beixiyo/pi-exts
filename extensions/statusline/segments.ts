@@ -93,10 +93,16 @@ export function sanitizeStatusText(text: string): string {
 /** 扩展状态可声明的主题语义色 */
 export type StatusTone = 'accent' | 'warning' | 'error' | 'success'
 
+/** 清洗后文本中的局部着色片段 */
+export interface StatusSpan {
+  tone: StatusTone
+  target: string
+}
+
 export interface StatusStyle {
   tone?: StatusTone
-  /** 只给清洗后文本中首次匹配的片段上色，省略时整项上色 */
-  target?: string
+  /** 多个局部着色片段（优先于 tone；按首次匹配位置依次上色，重叠片段跳过） */
+  spans?: readonly StatusSpan[]
 }
 
 export interface StatusRowItem extends StatusStyle {

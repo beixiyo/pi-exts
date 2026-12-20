@@ -25,8 +25,13 @@ export class ScheduleEngine {
   private timer: ReturnType<typeof setInterval> | undefined
   private inactiveReason: string | undefined = 'Schedule is disabled until the session starts.'
 
-  /** 每次只等待一个 Agent 轮次，任务可能在等待期间被删除 */
-  private activeTrigger?: { id: string; startedAt: number; runNumber: number }
+  /** Pi 会延后执行 agent_settled 中请求的轮次，等待启动和正在执行都占用调度名额 */
+  private activeTrigger?: {
+    id: string
+    startedAt: number
+    runNumber: number
+    phase: 'waiting-custom' | 'waiting-user' | 'running'
+  }
 
   constructor(config: ScheduleConfig, host: SchedulerHost) {
     this.config = config
@@ -40,7 +45,7 @@ export class ScheduleEngine {
 
   /** 是否正处于定时任务触发的 Agent 轮次内 */
   isInTriggeredTurn(): boolean {
-    return this.activeTrigger !== undefined
+    return this.activeTrigger?.phase === 'running'
   }
 
   /** 仅在当前实例取得会话调度权后启动 */
@@ -375,11 +380,25 @@ export class ScheduleEngine {
     return this.fireJob(nextJob, now, false)
   }
 
+  /** 只认本次投递的启动消息；ACP 和展开后的模板、技能走用户消息通道，没有 custom details */
+  onAgentRunStart(source: 'user' | Pick<ScheduleTriggerDetails, 'jobId' | 'runNumber'>) {
+    const trigger = this.activeTrigger
+    if (!trigger) return
+    if (source === 'user') {
+      if (trigger.phase === 'waiting-user') trigger.phase = 'running'
+      return
+    }
+    if (trigger.phase !== 'waiting-custom') return
+    if (trigger.id === source.jobId && trigger.runNumber === source.runNumber) trigger.phase = 'running'
+  }
+
   /** Agent 轮次彻底稳定（agent_settled）后记录执行结果、检查熔断并续发积压任务 */
   onAgentSettled(event: { aborted: boolean; errorMessage?: string }): void {
     if (this.disabledReason) return
-    const outcome = event.aborted ? 'aborted' : event.errorMessage ? 'error' : 'completed'
-    this.finishTrigger(outcome, event.errorMessage)
+    if (this.isInTriggeredTurn()) {
+      const outcome = event.aborted ? 'aborted' : event.errorMessage ? 'error' : 'completed'
+      this.finishTrigger(outcome, event.errorMessage)
+    }
     this.tick()
   }
 
@@ -469,7 +488,6 @@ export class ScheduleEngine {
     // 先记录本次消耗，再发消息；重开会话时不应重发同一轮
     const saved = this.commit({ upserts: [job], removedIds: [] })
     if (!saved.ok) return false
-    this.activeTrigger = { id: job.id, startedAt: now, runNumber: job.runCount }
 
     const details: ScheduleTriggerDetails = {
       jobId: job.id,
@@ -486,12 +504,17 @@ export class ScheduleEngine {
       && job.expandCommands
       && job.prompt.trimStart().startsWith('/')
 
-    const content = useCommandDispatch
-      ? job.prompt.trim()
-      : buildTriggerMessageContent(job, details)
+    const mode = useCommandDispatch ? 'command' : this.host.triggerMode()
+    const content = useCommandDispatch ? job.prompt.trim() : buildTriggerMessageContent(job, details)
+    this.activeTrigger = {
+      id: job.id,
+      startedAt: now,
+      runNumber: job.runCount,
+      phase: mode === 'custom' ? 'waiting-custom' : 'waiting-user',
+    }
 
     try {
-      const result = this.host.dispatchTrigger(cloneJob(job), content, details, useCommandDispatch)
+      const result = this.host.dispatchTrigger(content, details, mode)
       if (result === 'dispatched') this.finishTrigger(result)
     }
     catch (error) {
@@ -680,12 +703,9 @@ export interface SchedulerHost {
   isUiBlocked(): boolean
   isUserTyping(): boolean
   persistSessionJobs(changes: JobChanges): void
-  dispatchTrigger(
-    job: ScheduledJob,
-    content: string,
-    details: ScheduleTriggerDetails,
-    useCommandDispatch: boolean,
-  ): 'dispatched' | void
+  /** 普通任务的投递方式。命令单独走宿主的模板展开流程 */
+  triggerMode(): 'custom' | 'user'
+  dispatchTrigger(content: string, details: ScheduleTriggerDetails, mode: 'custom' | 'user' | 'command'): 'dispatched' | void
   notify(message: string, type?: 'info' | 'warning' | 'error'): void
   onStateChange(): void
 }

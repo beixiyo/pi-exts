@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULTS } from './config'
 import { previewJobRuns } from './parser'
 import { ScheduleEngine, type SchedulerHost } from './scheduler'
-import type { JobChanges, ScheduleConfig, ScheduledJob, ScheduleTriggerDetails } from './types'
+import type { JobChanges, ScheduleConfig, ScheduleTriggerDetails } from './types'
 
 interface MockHostState {
   now: number
@@ -12,10 +12,9 @@ interface MockHostState {
   userTyping: boolean
   persistedSession: JobChanges[]
   dispatched: Array<{
-    job: ScheduledJob
     content: string
     details: ScheduleTriggerDetails
-    useCommandDispatch: boolean
+    mode: 'user' | 'command' | 'custom'
   }>
   notifications: Array<{ message: string; type?: string }>
   stateChanges: number
@@ -41,8 +40,10 @@ function createHarness(configOverrides: Partial<ScheduleConfig> = {}) {
     isUiBlocked: () => state.uiBlocked,
     isUserTyping: () => state.userTyping,
     persistSessionJobs: (changes) => state.persistedSession.push(changes),
-    dispatchTrigger: (job, content, details, useCommandDispatch) => {
-      state.dispatched.push({ job, content, details, useCommandDispatch })
+    triggerMode: () => 'custom',
+    dispatchTrigger: (content, details, mode) => {
+      state.dispatched.push({ content, details, mode })
+      engine.onAgentRunStart(mode === 'custom' ? details : 'user')
     },
     notify: (message, type) => state.notifications.push({ message, type }),
     onStateChange: () => {
@@ -128,7 +129,7 @@ describe('ScheduleEngine 调度、门控与安全护栏', () => {
     state.now += 120_000
     expect(engine.tick()).toBe(true)
     expect(state.dispatched).toHaveLength(1)
-    expect(state.dispatched[0]!.job.name).toBe('first')
+    expect(state.dispatched[0]!.details.jobName).toBe('first')
 
     // 还在运行中时再次 tick 不会并发触发第二个
     expect(engine.tick()).toBe(false)
@@ -137,7 +138,7 @@ describe('ScheduleEngine 调度、门控与安全护栏', () => {
     // 第一个 settle 后立即续发第二个
     engine.onAgentSettled({ aborted: false })
     expect(state.dispatched).toHaveLength(2)
-    expect(state.dispatched[1]!.job.name).toBe('second')
+    expect(state.dispatched[1]!.details.jobName).toBe('second')
   })
 
   it('支持 maxRuns、TTL 过期、Esc 中断自动暂停、连续失败熔断与递归新建拦截', () => {
@@ -277,13 +278,13 @@ describe('ScheduleEngine 调度、门控与安全护栏', () => {
 
     state.now += 60_000
     expect(engine.tick()).toBe(true)
-    expect(state.dispatched[0]!.useCommandDispatch).toBe(true)
+    expect(state.dispatched[0]!.mode).toBe('command')
     expect(state.dispatched[0]!.content).toBe('/review src/index.ts')
     engine.onAgentSettled({ aborted: false })
 
     state.now += 60_000
     expect(engine.tick()).toBe(true)
-    expect(state.dispatched[1]!.useCommandDispatch).toBe(false)
+    expect(state.dispatched[1]!.mode).toBe('custom')
     expect(state.dispatched[1]!.content).toContain('Read ".pi/tasks.md"')
     expect(state.dispatched[1]!.content).toContain('Focus on P0')
   })
