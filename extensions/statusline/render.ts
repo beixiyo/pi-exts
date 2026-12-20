@@ -46,14 +46,26 @@ export function createRender(
       const items = statusTexts()
       if (items.length > 0) {
         const sep = colorize(theme, CONFIG.statusRow.color, '  ')
-        const rendered = items.map((item) => {
-          if (typeof item === 'string') return colorize(theme, CONFIG.statusRow.color, item)
-          return colorize(theme, item.tone ?? CONFIG.statusRow.color, item.text)
-        })
+        const rendered = items.map((item) => renderStatusItem(theme, item))
         const line = colorize(theme, CONFIG.statusRow.color, ' ') + rendered.join(sep)
         return [main, truncateToWidth(line, width, '…')]
       }
     }
     return [main]
   }
+}
+
+function renderStatusItem(theme: Theme, item: string | StatusRowItem) {
+  const base = CONFIG.statusRow.color
+  if (typeof item === 'string') return colorize(theme, base, item)
+  const { text, tone, target } = item
+  if (!tone || !target) return colorize(theme, tone ?? base, text)
+
+  // 颜色事件和状态文本可能先后到达；不匹配时保持默认色，不能把整项误标为错误
+  const start = text.indexOf(target)
+  if (start < 0) return colorize(theme, base, text)
+  const end = start + target.length
+  return colorize(theme, base, text.slice(0, start))
+    + colorize(theme, tone, text.slice(start, end))
+    + colorize(theme, base, text.slice(end))
 }

@@ -25,7 +25,7 @@ import type { ReadonlyFooterDataProvider, Theme } from '@earendil-works/pi-codin
 import type { QuotaSegment } from '../../lib/quota'
 import { CONFIG } from './config'
 import { createRender } from './render'
-import { contextText, createRightTexts, createStatusItems, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText, type StatusTone } from './segments'
+import { contextText, createRightTexts, createStatusItems, createStatusTexts, formatTokens, localizeQuotaText, sanitizeStatusText } from './segments'
 
 const QUOTA: QuotaSegment[] = [
   { provider: 'zai', text: '5h 12% used', pct: 12 },
@@ -179,13 +179,12 @@ describe('扩展状态独立行', () => {
   })
 
   it('createStatusItems + createRender 支持按 key 原位应用主题语义色且仍剥离原始 ANSI', () => {
-    const tones = new Map<string, StatusTone>([['schedule', 'warning']])
     const items = createStatusItems(
       footerData({
         other: '\x1b[31mraw red\x1b[0m',
         schedule: '⏱ 1 job · ping due (typing) · /schedule',
       }),
-      (key) => tones.get(key),
+      (key) => key === 'schedule' ? { tone: 'warning' } : undefined,
     )
 
     const taggedTheme = {
@@ -198,5 +197,16 @@ describe('扩展状态独立行', () => {
     expect(lines[1]).toContain('<muted>raw red</muted>')
     expect(lines[1]).toContain('<warning>⏱ 1 job · ping due (typing) · /schedule</warning>')
     expect(lines[1]).not.toContain('\x1b[31m')
+  })
+
+  it('只给失败计数上色；计数变化时，过期的片段不能把整项染红', () => {
+    const data = footerData({ bg: 'bg · 1 running · \x1b[31m2 failed\x1b[0m · 3 done · 1 stopped' })
+    let target = '2 failed'
+    const items = createStatusItems(data, () => ({ tone: 'error', target }))
+    const theme = { fg: (color: string, text: string) => color === 'error' ? `<red>${text}</red>` : text } as Theme
+    const render = createRender(theme, () => [], () => [], items)
+    expect(render(100)[1]).toBe(' bg · 1 running · <red>2 failed</red> · 3 done · 1 stopped')
+    target = '1 failed'
+    expect(render(100)[1]).toBe(' bg · 1 running · 2 failed · 3 done · 1 stopped')
   })
 })

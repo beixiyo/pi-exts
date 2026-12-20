@@ -13,18 +13,18 @@
   <img alt="github" src="https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white" />
 </div>
 
-> Polish & level up the [Pi coding agent](https://github.com/earendil-works/pi-coding-agent) — ACP agents, a statusline with provider quotas, Nerd Font tool & code icons, `ask_user` dialogs, a `/yank` picker, `$` / `#` completion, and a Tokyo Night theme.
+> Review file changes, schedule tasks, copy code, and check usage in [Pi](https://github.com/earendil-works/pi-coding-agent). Choose from 15 extensions and one theme.
 
-## Before / After
+## Before and after
 
 <table>
   <tr>
-    <th>Before — stock pi</th>
-    <th>After — with <code>@jl-org/pi-exts</code></th>
+    <th>Before installation</th>
+    <th>After installation</th>
   </tr>
   <tr>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/before.png" alt="stock pi" width="420" /></td>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/after.png" alt="pi with pi-exts" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/before.png" alt="stock Pi" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/after.png" alt="Pi with pi-exts" width="420" /></td>
   </tr>
 </table>
 
@@ -32,38 +32,26 @@
 
 ```bash
 pi install npm:@jl-org/pi-exts
-
-# try it first without installing
-pi -e npm:@jl-org/pi-exts
 ```
 
-Add `@jl-org/pi-exts` to the `packages` array in `~/.pi/agent/settings.json`, or use `-l` to install into a single project (`.pi/settings.json`) instead:
+- **Try it once:** `pi -e npm:@jl-org/pi-exts` leaves your settings unchanged.
+- **Install for this project only:** `pi install npm:@jl-org/pi-exts -l`. Pi loads the package after you trust the project.
+- **Pick individual features:** run `pi config` after installation to turn extensions and themes on or off.
 
-```jsonc
-{
-  "packages": ["npm:@jl-org/pi-exts"]
-}
+<details>
+<summary>Install manually or select extensions in settings</summary>
+
+Choose one of these options in `~/.pi/agent/settings.json`. If you already have a `packages` array, add just the item inside it.
+
+**Enable the whole package:**
+
+```json
+{ "packages": ["npm:@jl-org/pi-exts"] }
 ```
 
-### Local development
+**Enable just two extensions:** the copy picker (`yank`) and the statusline (`statusline`).
 
-Install straight from a local checkout — pi loads the TypeScript sources directly (no build step), so edits take effect on `/reload`:
-
-```bash
-git clone https://github.com/beixiyo/pi-exts.git
-pi install ./pi-exts          # add the local path to settings
-pi -e ./pi-exts               # or try the working tree without saving
-```
-
-## Install only what you want
-
-This package ships 12 extensions. Pick exactly the ones you want — three ways:
-
-**1. Interactive** — after installing, toggle each extension on/off in `pi config`.
-
-**2. Allowlist** — list only the extensions you want in `settings.json`:
-
-```jsonc
+```json
 {
   "packages": [
     {
@@ -74,41 +62,692 @@ This package ships 12 extensions. Pick exactly the ones you want — three ways:
 }
 ```
 
-**3. Exclude** — load everything except what you blacklist:
+**Enable everything except the statusline:** prefix its path with `!`.
 
-```jsonc
+```json
 {
   "packages": [
-    { "source": "npm:@jl-org/pi-exts", "extensions": ["!extensions/statusline/index.ts"] }
+    {
+      "source": "npm:@jl-org/pi-exts",
+      "extensions": ["!extensions/statusline/index.ts"]
+    }
   ]
 }
 ```
 
-## Contents
+</details>
 
-| Extension | Adds | What it does |
-|-----------|------|--------------|
-| `ask-user` | `ask_user` tool | Sequential pop-up dialogs in one call — option list + custom answer, single/multi select, tidy Q/A results |
-| `yank` | `/yank` | Pick and copy any reply, code block, or question — tree picker with mode cycling, expand/collapse, fuzzy filter |
-| `rename` | `/rename` | Auto-name the session after the first turn (cheap model of your choice); `/rename <title>` to set manually |
-| `status` | `/status` | Session info card (resume command, cwd, model, context usage) — auto-copied to the clipboard for handoff to another agent |
-| `statusline` | footer | Colorful statusline: model, thinking level, git branch, extension statuses, context usage, provider quotas |
-| `slash-anywhere` | completion | Trigger `/command` and skill completion mid-sentence (`$cmd` auto, `/cmd` + Tab manual) |
-| `symbol-reference` | `#` completion | Reference project symbols with file locations through a replaceable CLI |
-| `md-code-bg` | rendering | Colored background for markdown inline code |
-| `acp` | `acp/*` models | Drive ACP v1 stdio agents from Pi, with streaming, permissions, and session resume |
-| `tool-icons` | rendering | Nerd Font icons for Pi tool calls, MCP tools, and fenced code blocks |
-| `tool-group` | rendering / `/tool-group` | Group consecutive tool & `codemode` calls between assistant text blocks with 3-level expand and auto-collapse after completion |
-| `diff-highlight` | rendering | Syntax highlighting, full-bleed tinted rows, and word-level backgrounds for `edit` diffs |
-| `pretty-cat` | theme | Tokyo Night–derived theme the bundled colors are tuned against |
+<details>
+<summary>Install or try a local checkout</summary>
 
-All extension configuration lives under the top-level `"@jl-org/pi-exts"` key in `~/.pi/agent/settings.json` and is **entirely optional**
+```bash
+git clone https://github.com/beixiyo/pi-exts.git
+pnpm --dir ./pi-exts install
+pi install ./pi-exts
+```
 
-## Extensions
+To try it once, replace the last line with `pi -e ./pi-exts`. Pi loads TypeScript directly. After editing the source, type `/reload`. No build needed.
 
-### ACP provider
+</details>
 
-Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent/settings.json`:
+## Find a feature
+
+| Extension | What you can do |
+| --- | --- |
+| [`changes`](#changes) | Use `/changes` to review edits by reply, session, or Git working tree |
+| [`bg`](#bg) | Start a server with `/bg pnpm dev`. Open `/bg` to view output or stop tasks |
+| [`schedule`](#schedule) | Set reminders or check a task list with `/schedule` |
+| [`ask-user`](#ask_user) | Answer several questions in one dialog before Pi starts work |
+| [`yank`](#yank) | Copy a reply, a code block, or your own message with `/yank` |
+| [`rename`](#rename) | Let Pi name the session or set a title with `/rename` |
+| [`status`](#status) | Get session details and a resume command with `/status` |
+| [`statusline`](#statusline) | See the model, Git branch, context usage, and provider quota |
+| [`slash-anywhere`](#mid-sentence-completion) | Complete a skill or command mid-sentence with `$` or `/` |
+| [`symbol-reference`](#reference-project-code) | Type `#` and a name to reference a function or class by file and line |
+| [`tool-icons`](#tool-and-code-icons) | Add icons to files, commands, and code blocks |
+| [`tool-group`](#collapse-tool-calls-and-thinking) | Collapse consecutive tool calls into one line and click for details |
+| [`diff-highlight`](#highlight-code-changes) | Compare old and new code and spot the words that changed |
+| [`md-code-bg`](#inline-code-background) | Add a background color to inline code in replies |
+| [`acp`](#acp) | Use Antigravity CLI, OpenCode, or another coding assistant inside Pi |
+| [`pretty-cat` theme](#pretty-cat-theme) | Pick a Tokyo Night color scheme in `/settings` |
+
+## Where settings go
+
+Most features work out of the box. Set only the options you want to change, then type `/reload` or restart Pi.
+
+> `settings.json` doesn’t support comments. **Remove `//` comments before pasting.**
+
+- **All projects:** edit `~/.pi/agent/settings.json`. Keep entries such as `"yank"` and `"schedule"` inside a single `"@jl-org/pi-exts"` object.
+- **One project:** edit `.pi/settings.json`. For example, a project’s `yank` section replaces the entire global `yank` section without affecting other extensions. ACP launch commands come only from user settings or environment variables.
+
+## Using the extensions
+
+### /changes
+
+Click the summary below a reply to compare old and new code. If several files changed, pick one first. Files that ended up unchanged are left out.
+
+![File changes below a reply](https://github.com/beixiyo/pi-exts/releases/download/media/changes-turn-bar.png)
+
+Open `/changes` and press `Tab` to switch views:
+
+| View | What it shows |
+| --- | --- |
+| `Last turn` | Only the latest reply’s changes. Empty if that reply changed nothing |
+| `Session` | All changes since Pi first touched each file in this session |
+| `Git` | All working tree changes, including your own. This view never stages or commits files |
+
+![/changes interactive reviewer](https://github.com/beixiyo/pi-exts/releases/download/media/changes-viewer.png)
+
+Press `/` to filter files, `Enter` to focus on the comparison, `v` to switch layouts, `e` to open a file in your editor, `y` to copy its path, or `r` to refresh.
+
+<details>
+<summary>Why is a change missing?</summary>
+
+- The first two views work without Git. They track `edit` and `write`, including calls inside `codemode`, plus file changes reported by ACP. Edits made directly by a script may appear only in `Git`.
+- For an earlier change, click the summary under that reply. Old comparisons may become unavailable after cache cleanup.
+- `Diff budget exceeded` means the comparison was too expensive to display. The file stays listed. If a Git query fails, Pi shows a separate error. Press `r` to retry.
+- `/changes status` shows file counts and cache size. `/changes clear` starts tracking this session from scratch without undoing any edits. `/changes prune` removes expired or excess cache entries.
+
+</details>
+
+<details>
+<summary>Review panel, layout, and cache settings</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "changes": {
+      "enabled": true,              // Track file changes
+      "showTurnBar": true,          // Show a summary below each reply
+      // The next two options default to the diffHighlight settings.
+      "diffLayout": "auto",         // auto, split (side by side), or unified (one column)
+      "splitMinWidth": 110,         // Width for automatic split view (60–300 columns)
+      "maxInlineDiffRows": 20,      // Visible lines in an expanded comparison (4–80)
+      "paddingY": 1,                // Blank lines above and below (0–3)
+      "commandName": "changes",     // Command name; false disables the command
+      "maxSessions": 30,            // Maximum cached sessions (1–500)
+      "maxTotalBytes": 52428800,    // Total cache limit in bytes (50 MiB here)
+      "ttlDays": 7,                 // Remove cached data after 1–365 idle days
+      "maxFileBytes": 524288,       // Per-file limit in bytes (512 KiB here)
+      "contextLines": 3,            // Unchanged lines before and after each edit (0–20)
+      "showIcons": true,            // Show file icons; defaults to toolIcons.enabled
+      "gitView": true,              // Show the read-only Git tab
+      "defaultMode": "turn"         // Start on turn, session, or git
+    }
+  }
+}
+```
+
+File copies and previous comparisons live in `~/.pi/agent/changes/`. Cleanup skips sessions still in use, so the cache may temporarily exceed its limits.
+
+</details>
+
+### /bg
+
+Type `/bg pnpm dev` to start a server in the current directory and keep chatting. **When a task you started manually finishes, only you get notified.** Ask Pi to “run the tests in the background and explain any failures” and it can use the `bg` tool to continue automatically when the command exits.
+
+| Type this | What it does |
+| --- | --- |
+| `/bg` | Open the task list in place of the input box. Select with `↑↓`, press `Enter` for logs, `Esc` to go back or close |
+| `/bg pnpm run check` | Run a command in the background. Quotes and pipes work |
+| `/bg list` | List tasks, IDs and the auto-check setting for each running task |
+| `/bg logs <id>` | Open logs directly. Scroll with `↑↓` or page keys, press `f` to follow, `y` to copy the log path, `Esc` to close |
+| `/bg update <id> autoCheck off` | Disable progress checks for this task. Use `on` to enable them without restarting the task |
+| `/bg kill <id>` | Confirm to stop the task. In the panel, press `k` then `Enter` |
+| `/bg clear` | Remove finished tasks from the list without deleting logs or stopping running tasks |
+
+**Progress checks:** Tasks started by Pi wake the model every 5 minutes by default. Checks are off by default for manual runs and reruns. Each check uses model quota. If Pi is busy, it waits until idle and checks all due tasks that are still running together.
+
+For long-lived processes like dev servers, Pi can pass `autoCheck: false` at launch. You can also ask Pi to “turn off progress checks for task ab12” while it runs. The last change by you or Pi takes effect without restarting the task, changing its timeout or affecting completion notifications.
+
+**Neither `/bg` nor the `bg` tool sets a timeout by default.** Pi can pass `timeoutSeconds` to the tool. For example, `timeoutSeconds: 120` stops the task and marks it as failed if it’s still running after two minutes.
+
+Tasks belong to this window only. Closing the panel leaves them running. Reloading, switching sessions or quitting stops them. Resuming a session does not restart them. Select a finished task and press `r` to rerun it manually. IDs accept unique prefixes. If a shell command starts with `list`, `logs`, `update`, `kill`, `clear` or `help`, use `/bg -- <command>`.
+
+<details>
+<summary>Log location, cleanup and settings</summary>
+
+Logs go to `~/.pi/agent/cache/bg/` (under `PI_CODING_AGENT_DIR` if set). At the size limit, Pi keeps recent output and lets the task continue. The first launch in a window cleans up expired logs, skipping files owned by live Pi processes.
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "bg": {
+      "enabled": true,             // Enable /bg and the bg tool. Disable other plugins using the same name.
+      "showStatus": true,          // Show running tasks and unread results in the footer.
+      "checkIntervalSeconds": 300, // Progress check interval in seconds. User settings only.
+      "maxLogBytes": 20971520,     // Per-task log limit in bytes, 1–128 MiB.
+      "ttlDays": 7                 // Keep logs for 1–365 days. User settings only: cleanup spans projects.
+    }
+  }
+}
+```
+
+</details>
+
+### /schedule
+
+Ask “Remind me to check the build in 20 minutes” or open `/schedule` and press `a` to add a task. **Tasks run only while the session is open in Pi.**
+
+![/schedule manager](https://github.com/beixiyo/pi-exts/releases/download/media/schedule.png)
+
+**`+5m` means once in 5 minutes. `5m` means every 5 minutes.**
+
+| Type this | When it runs |
+| --- | --- |
+| `/schedule +20m Remind me to check the build` | Once, 20 minutes from now |
+| `/schedule 5m Check build progress` | Every 5 minutes |
+| `/schedule +5m /status` | Send the `/status` command in 5 minutes |
+| `/schedule at 18:00 Summarize today's changes` | Once, at 18:00 today or tomorrow if it’s already past 18:00 |
+| `/schedule daily 09:00 @file:.pi/tasks.md` | Every day at 09:00: read the checklist, work on pending tasks, and update progress |
+| `/schedule weekdays 09:30 List PRs awaiting review` | Monday through Friday at 09:30 |
+
+In the panel, select a task and press `Enter` to see recent runs and up to three upcoming times.
+
+**`dispatched` means the command was sent, not that it succeeded.** For the `/status` example, look for the [status card](#status) in the chat to confirm it worked.
+
+Tasks wait if Pi is busy, a dialog is open, or you have an unsent draft. If several runs are missed, Pi catches up once. By default, recurring tasks expire after 7 days and pause after 3 consecutive errors.
+
+<details>
+<summary>Show a countdown, pause, resume, run now, or delete a task</summary>
+
+Use `/schedule widget on` for a countdown below the input box. In the panel, press `p` to pause or resume, `r` to run now, or `d` to delete.
+
+You can also type commands. `/schedule list` shows active tasks. `/schedule list all` shows every task. Replace `<id>` below with the ID from the list.
+
+- `/schedule pause <id>` pauses a task. `/schedule resume <id>` resumes it.
+- `/schedule run <id>` requests an extra run. If Pi is busy, the task waits.
+- `/schedule del <id>` deletes a task. `/schedule clear` removes only completed and expired tasks.
+
+</details>
+
+<details>
+<summary>What happens if I quit Pi, switch sessions, or open two windows?</summary>
+
+- `/resume` restores the session’s tasks. Switching branches with `/tree` does not rewind them. `/new`, `/fork`, and `/clone` start with no tasks, even in the same directory.
+- Only the first window can manage and run tasks for a session. You can still chat in the second. To switch windows, close the first and reopen the session. `/reload` alone won’t do it.
+- Send a chat message to save a new session. Tasks won’t persist if you only run local `/schedule` commands before quitting or start Pi with `--no-session`. Print (`-p`) and JSON modes don’t run tasks automatically.
+- If Pi crashes between recording a run and sending it, that run can be missed. Check the result before running it manually. Old project task files are neither read nor deleted.
+
+</details>
+
+<details>
+<summary>Schedule skills and prompt templates, or set a time with cron</summary>
+
+Unlike extension commands such as `/status`, skills and prompt templates usually need an AI reply. Pi waits for the reply to finish before recording the result.
+
+If you prefer cron, `30 9 * * 1-5` means the same as `weekdays 09:30`. Pi tries six fields (including seconds) before five. If the task starts with a number, use `::` to separate it from the time, as in `/schedule 0 9 * * * :: 1 item to check`.
+
+</details>
+
+<details>
+<summary>Scheduled task settings</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "schedule": {
+      "enabled": true,                    // Enable scheduling
+      "commandName": "schedule",          // Command you type; false disables it
+      "toolName": "schedule",             // Tool the AI calls; false disables it
+      "maxJobs": 20,                      // Maximum active tasks (1–100)
+      "minIntervalMs": 10000,             // Minimum repeat interval (1,000–3,600,000 ms)
+      "defaultTtlMs": 604800000,          // Repeat expiry (ms): 7 days, max 365; 0 never expires
+      "tickMs": 1000,                     // Check for due tasks every 500–10,000 ms
+      "deferWhileTyping": true,           // Wait while there’s an unsent draft
+      "pauseOnAbort": false,              // Esc stops this run; true also pauses future runs
+      "maxConsecutiveErrors": 3,          // Pause after 1–50 errors in a row; 0 turns this off
+      "allowRecurringFromTrigger": false, // Let a scheduled task create recurring tasks
+      "expandCommands": true,             // Expand / commands, skills, and prompt templates
+      "nlFallback": "agent",              // Unknown format: agent asks AI, error reports it
+      "widget": "off",                    // Task list below input: off hides, compact shows
+      "showStatus": true,                 // Show a countdown in the statusline
+      "timezone": ""                      // Leave empty for local time, or use Asia/Shanghai
+    }
+  }
+}
+```
+
+</details>
+
+### ask_user
+
+When Pi needs a decision, it can open an `ask_user` dialog. Pick an answer or type your own.
+
+<!-- screenshot: the dialog with ? header, multi-select checkboxes, None of the above, custom answer input, and compact key hints -->
+![ask_user](https://github.com/beixiyo/pi-exts/releases/download/media/ask-user.png)
+
+- Move with `↑` / `↓`. For multiple choices, press `Tab` to check an option. Pick `None of the above` to select none.
+- Press `Enter` to confirm an answer and submit on the last question. Switch questions with `Alt+←` / `Alt+→` without losing your input. Confirm edited answers again. Pi takes you back to any questions you missed.
+- `Esc` cancels and returns only confirmed answers. Leaving a question unanswered does not mean yes.
+
+<details>
+<summary>Text input, multiple questions, and placeholder text</summary>
+
+Text wraps automatically. Move the cursor with `←` / `→`. Insert a line break with `Shift+Enter` or `Ctrl+J`. When there’s no option list, `↑` / `↓` move between lines.
+
+In key hints, `^` means Ctrl, `⌥` Alt, `⇧` Shift, `⌘` Super, and `↵` Enter.
+
+The tool can ask several questions at once with `questions: [...]`. For multiple choice (`multiple: true`), submit checked options and custom text together. An empty submission prompts you to answer. `None of the above` returns `(none selected)`. Text-only questions accept an empty answer.
+
+Dialogs require an interactive terminal. Calls in `-p`, RPC, or JSON mode return an error.
+
+Set `placeholder` to change the hint shown when the tool doesn't supply one:
+
+```json
+{
+  "@jl-org/pi-exts": {
+    "askUser": {
+      "placeholder": "Custom answer (empty = use selection)"
+    }
+  }
+}
+```
+
+</details>
+
+### /yank
+
+Want just one code block from a long reply? Type `/yank`, press `Tab` to switch to `codes`, pick the block, and press `Enter`.
+
+<!-- screenshot: the picker in answers mode with expanded code blocks -->
+![/yank](https://github.com/beixiyo/pi-exts/releases/download/media/yank.png)
+
+- `Tab` cycles through `answers` (replies), `codes` (code blocks), and `questions` (your messages).
+- In `answers`, press `→` to show a reply’s code blocks and `←` to hide them.
+- Type to search labels and descriptions, then move with `↑` / `↓`. Press `Enter` or click to copy. `Esc` cancels.
+
+<details>
+<summary>Starting list, preview width, and item limits</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "yank": {
+      "maxTurns": 20,             // Maximum questions and replies, counted separately
+      "maxUnits": 300,            // Maximum items across all lists
+      "previewWidth": 48,         // First-line preview width in columns
+      "maxVisible": 12,           // Rows visible at once
+      "defaultMode": "answers"    // Starting list: answers, codes, or questions
+    }
+  }
+}
+```
+
+</details>
+
+### /rename
+
+After the first reply, Pi names the session using your first message. It leaves an existing title alone.
+
+- `/rename Login issue` sets the title to “Login issue”.
+- `/rename` generates a new title from the recent conversation.
+
+<details>
+<summary>Choose a separate model for titles</summary>
+
+Pi uses its default model, or the current session model if no default is set. You can choose a less expensive model just for titles:
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "autoRename": {
+      "model": "zai/glm-5.3-flash",    // Use provider/model or provider/model:thinking
+      "thinkingLevel": "minimal",      // Thinking: off, minimal, low, medium, high, xhigh, max
+      "maxLen": 24                     // Maximum title length in characters
+    }
+  }
+}
+```
+
+</details>
+
+### /status
+
+Type `/status` to see the session name, ID, file, working directory, Git branch, model, and context usage. To continue in another terminal, run the command on the `Resume` line. If there’s no command yet, send a message to save the session.
+
+<!-- screenshot: the session status card with the resume command highlighted -->
+![/status](https://github.com/beixiyo/pi-exts/releases/download/media/status.png)
+
+The card stays in the chat and isn't sent to the model. Pi copies the entire card as text by default. Set `copyToClipboard` to `false` to turn that off.
+
+```json
+{ "@jl-org/pi-exts": { "statusCard": { "copyToClipboard": true } } }
+```
+
+### Statusline
+
+The left side shows your model, thinking level, and Git branch. The right shows context usage and your provider’s quota. For example, `ctx 42% 84K` means you’ve used about 84,000 tokens, or 42% of the model’s context window.
+
+<!-- screenshot: full-width footer with model/thinking/branch on the left, context% + quotas on the right, extension statusRow below, and session-name badge on the input border -->
+![statusline](https://github.com/beixiyo/pi-exts/releases/download/media/statusline.png)
+
+Switching models refreshes the quota for the new model. The session name appears on the input border and works with [pi-vim](https://www.npmjs.com/package/pi-vim).
+
+<details>
+<summary>Which services are supported? Why is my quota missing?</summary>
+
+- Supports GLM Coding Plan (zai), Codex subscriptions (ChatGPT sign-in), OpenRouter, DeepSeek, and the OpenAI API. For Antigravity CLI models connected via ACP, Pi checks usage through `agy`.
+- OpenRouter balance checks require a management key (`OPENROUTER_MANAGEMENT_KEY`). OpenAI API costs for the current month require an admin key (`OPENAI_ADMIN_KEY`). Missing permissions or failed requests leave that item blank.
+- To troubleshoot, start Pi with `QUOTA_DEBUG=1 pi` and check `/tmp/quota-debug.log`.
+
+</details>
+
+<details>
+<summary>Statusline layout, colors, and usage formats</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "statusline": {
+      "left": [              // Display order; the left also accepts sessionName
+        // Use a theme color name or hex value
+        { "type": "model", "color": "#4aa5f0" },
+        { "type": "thinking", "color": "#c678dd" },
+        { "type": "branch", "color": "#98c379" }
+      ],
+      "right": [             // Use auto for usage-based colors on the right
+        { "type": "context", "color": "auto" },
+        { "type": "quota", "color": "auto" }
+      ],
+      // pct-used  → ctx 42% 84K     pct        → ctx 42% used
+      // pct-total → ctx 42%/200K    used-total → ctx 84K/200K
+      "contextStyle": "pct-used",
+      "labels": {              // Custom labels; quota also uses the used label
+        "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
+      },
+      "autoLevels": {          // Colors for items set to auto
+        "warnAt": 70, "dangerAt": 90,     // Switch to warn at 70% usage and danger at 90%
+        "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"],  // Rotate below warnAt
+        "warn": "#e5c07b",
+        "danger": "#c24038"
+      },
+      // Separators and their color on each side
+      "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
+      // Show extension updates on a second row
+      "statusRow": { "enabled": true, "color": "muted" },
+      "hiddenStatusKeys": [],     // Names to hide from the second row
+      "quotaRefreshMs": 60000,    // Minimum time between quota checks in ms (60 seconds)
+      "badge": {                  // Session name on the input border
+        "enabled": true,
+        "bg": "#4aa5f0",          // Background; omit fg for automatic text contrast
+        "maxWidth": null          // null uses the input width
+      }
+    }
+  }
+}
+```
+
+</details>
+
+### Mid-sentence completion
+
+Look up a command without going back to the start of your message. After a space, type:
+
+- `$cmd` to see matching skills automatically. For example, `Use $rev` finds skills with `rev` in their names.
+- `/cmd` followed by `Tab` to see matching extension commands, prompt templates, and skills.
+
+<!-- screenshot: typing mid-sentence with "$" triggering the command autocomplete -->
+![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/media/slash-anywhere.png)
+
+Selecting an item inserts `/command-name` in your sentence. **It doesn’t run the command.** At the start of a line, `/` still uses Pi’s built-in command and argument completion.
+
+<details>
+<summary>Change the trigger and suggestion types</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "slashAnywhere": {
+      "autoTriggerChars": ["$"],  // One symbol per entry; mid-sentence / still needs Tab
+      "autoSources": ["skill"]    // Combine skill, extension, and prompt
+    }
+  }
+}
+```
+
+</details>
+
+### Reference project code
+
+Type `#create` at the start of a line or after a space to see matching names, types, and file locations. Select a function to insert a reference like `#createDebug lib/debug.ts:12`. A lone `#` doesn’t start a search.
+
+<!-- screenshot: typing "#p" triggering project symbol completion with kind, file location, and detail -->
+![symbol reference](https://github.com/beixiyo/pi-exts/releases/download/media/symbol-reference.png)
+
+By default, Pi uses `vv-mcp` from [vv-mcp.nvim](https://github.com/beixiyo/vv-mcp.nvim). Make sure you can run it in your terminal. Custom search commands from project settings only run in trusted projects.
+
+<details>
+<summary>Tune search or use your own command-line tool</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "symbolReference": {
+      "enabled": true,       // Enable # completion
+      "debounceMs": 80,      // Wait this many ms after typing stops
+      "timeoutMs": 30000,    // Search timeout in ms
+      "maxResults": 50,      // Maximum number of results
+      // Programs and arguments support leading ~ or ~/, $VAR and ${VAR}. Use $$ for a literal $.
+      // Unset variables and query text stay as written.
+      "command": [           // Program followed by individual arguments; no shell
+        "vv-mcp", "lsp",
+        "--operation", "workspace_symbols",
+        "--uri", "{cwd}",              // Session directory
+        "--query", "{query}",          // Query without the #
+        "--output-format", "json",
+        "--max-results", "{limit}"     // Result limit
+      ],
+      // {path} is relative to the session directory.
+      // Also available: {character}, {kind}, {container}, {detail}
+      "insertTemplate": "#{name} {path}:{line}"
+    }
+  }
+}
+```
+
+Custom tools print a JSON array to standard output, for example:
+
+```json
+[{"name":"createDebug","path":"lib/debug.ts","line":12,"character":17,"kind":"Function"}]
+```
+
+`name`, `path`, and `line` are required. Lines and columns start at 1. `character` defaults to 1. Results without a usable location are skipped. The `vv-mcp` format also works:
+
+```json
+{ "symbols": { "lib/debug.ts": [{ "name": "createDebug", "range": "12:17-12:28", "kind": "Function" }] } }
+```
+
+For no results, print `[]` or `{"symbols":{}}`. For errors, exit with a nonzero code and write details to standard error. Pi warns at most once per session. Keep typing to retry.
+
+</details>
+
+### Tool and code icons
+
+Files get icons based on their names or extensions, such as `package.json`, `.ts`, and `.rs`. For `cd app && pnpm test`, Pi skips `cd` and shows the `pnpm` icon. Unknown commands use `sh`. Code blocks get a language name and icon.
+
+<!-- screenshot: Nerd Font icons for file edits, shell commands, codemode summaries, and fenced code blocks -->
+![tool icons](https://github.com/beixiyo/pi-exts/releases/download/media/tool-icons.png)
+
+Icons work with Pi, ACP, and MCP tools. `ask_user` shows a `?`. `codemode` shows one icon for each distinct tool it calls.
+
+Seeing boxes instead of icons? Select a Nerd Font in your terminal or change `enabled` to `false`.
+
+```json
+{ "@jl-org/pi-exts": { "toolIcons": { "enabled": true } } }
+```
+
+### Collapse tool calls and thinking
+
+Follow tools and thinking live. When they finish, Pi folds consecutive steps into one line. Click the summary to see the list, then click a step for details. A new message or error starts a new group.
+
+<table>
+  <tr>
+    <th>Before grouping</th>
+    <th>Grouped, with details open</th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-before.png" alt="stock Pi tool and thinking timeline" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-after.png" alt="Pi with tool-group folding" width="420" /></td>
+  </tr>
+</table>
+
+- `Ctrl+O` expands or collapses tool output. `Ctrl+T` toggles thinking.
+- `/tool-group` or `/tool-group toggle` toggles all groups. Replace `toggle` with `expand`, `collapse`, `thinking`, or `status` to open groups, close them, toggle thinking, or see counts.
+
+<details>
+<summary>Grouping, expansion, and colors</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "toolGroup": {
+      "enabled": true,                     // Group tool calls
+      "defaultCollapsed": true,            // Collapse groups when finished
+      // show-running shows active tools only; expand-group opens the whole group;
+      // collapse keeps the group closed.
+      "runningBehavior": "show-running",
+      "minGroupSize": 1,                   // Calls needed to form a group (1–50)
+      "soloFoldTools": ["codemode"],       // Fold these tools even on their own
+      "alwaysVisibleTools": ["ask_user"],  // Always show these tools separately
+      "keepErrorsVisible": true,           // Keep a one-line error visible when folded
+      "foldThinking": true,                // Fold completed thinking
+      "thinkingRunningBehavior": "show",   // While thinking: show live or collapse
+      "absorbThinking": true,              // Include thinking in tool groups
+      "showThinkingCount": true,           // Count thoughts in the summary
+      "showThinkingPreview": true,         // Preview folded thinking
+      "expandNativeOnMemberOpen": false,   // Open the full output with the tool
+      "showIcons": true,                   // Show icons; defaults to toolIcons.enabled
+      "showDuration": true,                // Show elapsed time
+      "showCodemodeChildren": true,        // Count calls made inside codemode
+      "maxSummaryItems": 5,                // Tool types in each summary (1–20)
+      "maxCodemodeSummaryItems": 4,        // Tool types in a codemode summary (1–20)
+      "paddingY": 1,                       // Blank lines above and below (0–3)
+      // Use theme colors, #RRGGBB, oklch, okhsl, or transparent
+      "colors": {
+        "headerBg": "selectedBg",          // Group header background
+        "errorHeaderBg": "toolErrorBg",    // Error header and summary background
+        "listBg": "customMessageBg",       // Expanded list background
+        "thinkingBg": "toolPendingBg"      // Background for standalone thinking
+      },
+      "commandName": "tool-group"          // Command name; false disables the command
+    }
+  }
+}
+```
+
+</details>
+
+### Highlight code changes
+
+When Pi uses `edit`, different backgrounds mark added and removed lines. A stronger shade highlights the words that changed. This also works when you open `edit` inside a tool group.
+
+<table>
+  <tr>
+    <th>Original comparison</th>
+    <th>With highlighting</th>
+  </tr>
+  <tr>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-before.png" alt="stock Pi diff" width="420" /></td>
+    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-after.png" alt="Pi with diff-highlight" width="420" /></td>
+  </tr>
+</table>
+
+With at least 110 columns available, the old code appears on the left and the new code on the right. Narrower windows use one column.
+
+![Side-by-side comparison in a wide window](https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-split.png)
+
+<details>
+<summary>Layout, colors, and language detection</summary>
+
+```jsonc
+{
+  "@jl-org/pi-exts": {
+    "diffHighlight": {
+      "enabled": true,                   // Highlight edits
+      "layout": "auto",                  // auto, split (side by side), or unified (one column)
+      "splitMinWidth": 110,              // Width for automatic split view (60–300 columns)
+      "appearance": "auto",              // auto follows the theme, or choose dark or light
+      // Backgrounds accept theme colors, #RRGGBB, oklch, okhsl, or transparent.
+      "cardBg": "toolPendingBg",         // Card background; native restores the original
+      "fallbackBg": "transparent",       // Background outside the card; card uses the same color
+      "fullBleed": true,                 // Extend line backgrounds to both edges
+      "dark": {                          // Dark theme backgrounds
+        "addLine": "#323C33",            // Added lines
+        "delLine": "#2D1615",            // Removed lines
+        "addWord": "#3E5633",            // Added words
+        "delWord": "#621D21"             // Removed words
+      },
+      "light": {                         // Light themes can also set the four colors above
+        "lineMix": 0.12,                 // Line tint strength
+        "wordMix": 0.28                  // Word tint strength
+      },
+      "wordDiff": {
+        "enabled": true,                 // Highlight changed words
+        "minSimilarity": 0.25,           // Skip pairs below this similarity (0–1)
+        "maxTokens": 240,                // Skip lines over this many words or symbols (1–1,000)
+        "pairing": "equal"               // equal: match only equal line counts; none: disable
+      },
+      "tabWidth": 3,                     // Spaces per tab (1–16)
+      "indentWrappedLines": true,        // Align wrapped lines with the code indentation
+      // Also covers Markdown, .env.*, and <script> and <style> in HTML, Vue, and Svelte.
+      "syntax": {
+        "enabled": true,                 // Enable syntax highlighting
+        "plainFg": "text",               // Added and removed text without syntax highlighting
+        "contextFg": "toolDiffContext",  // Unchanged text without syntax highlighting
+        // Set a language by filename or extension. Use false to disable highlighting.
+        "filenames": {},                 // Example: {".myrc":"bash","Dockerfile":false}
+        "extensions": {}                 // Example: {"mts":"typescript","txt":false}
+      }
+    }
+  }
+}
+```
+
+</details>
+
+### Inline code background
+
+Give inline code like `npm test` a background color without changing code blocks. See [before and after](#before-and-after). `fg` sets the text color and `bg` the background.
+
+```json
+{
+  "@jl-org/pi-exts": {
+    "mdCodeBg": {
+      "enabled": true,
+      "fg": "#42b3c2",
+      "bg": "#313244"
+    }
+  }
+}
+```
+
+### ACP
+
+With ACP (Agent Client Protocol), you can use other coding assistants inside Pi, see their output live, and approve tool requests. To try OpenCode:
+
+1. Install OpenCode and sign in from your terminal.
+2. Add the following to `~/.pi/agent/settings.json`.
+3. In Pi, type `/reload` and choose a model under `acp` in `/model`.
+
+```json
+{
+  "@jl-org/pi-exts": {
+    "acp": {
+      "agents": {
+        "opencode": { "command": "opencode", "args": ["acp"] }
+      }
+    }
+  }
+}
+```
+
+Pi caches the model list for 24 hours. If you see only `Backend default`, use that model or refresh the list with `/acp-refresh`.
+
+`/resume` reconnects if the assistant supports it. Switching branches with `/tree` or using `/fork` starts a new ACP session without reverting files.
+
+<details>
+<summary>Configure agy and OpenCode together, permissions, and scripts</summary>
 
 ```jsonc
 {
@@ -116,15 +755,22 @@ Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent
     "acp": {
       "agents": {
         "agy": {
-          "command": "agy",
-          "args": ["acp"],
-          "autoApproveTools": false, // Manual; true or "allow_once" approves each request once; "allow_always" selects Always allow
-          "env": {},                 // Optional: subprocess environment
-          "timeoutMs": 15000,       // Optional: per setup or resume request
-          "hooks": [
-            { "events": ["tool_call_update"], "command": "node", "args": ["/path/to/acp-hook.mjs"] }
+          // Use the CLI login by default, or select a method with authMethod.
+          "command": "agy",         // Program to run
+          "args": ["acp"],          // Launch arguments
+          // false asks each time. true or "allow_once" picks “Allow once” for every request.
+          // "allow_always" picks “Always allow”. The assistant decides the scope and duration.
+          // Pi cancels the request if the selected option isn’t available.
+          "autoApproveTools": false,
+          "env": {},                // Environment variables for the program
+          "timeoutMs": 15000,       // Timeout per connection or resume request in ms
+          "hooks": [                // Run scripts on events; omit hooks to skip them
+            {
+              "events": ["tool_call_update"],    // Events that trigger the script
+              "command": "node",                 // Script runner
+              "args": ["/path/to/acp-hook.mjs"]  // Use your own script path
+            }
           ]
-          // Add "authMethod" if needed; otherwise use the CLI's existing login.
         },
         "opencode": { "command": "opencode", "args": ["acp"] }
       }
@@ -133,13 +779,14 @@ Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent
 }
 ```
 
-- `/model`: select an advertised model. A `Backend default` entry is shown only when no model catalog is available. The catalog is cached for 24 hours.
-- `/acp-refresh`: refresh the ACP model catalog now.
-- `/resume`: reconnect if supported. `/tree` and `/fork` start a new ACP session without rolling back files.
+Set `PI_ACP_AGENTS` to override individual entries by name. For example, `{"agy":null}` disables only `agy`.
 
-`PI_ACP_AGENTS` overrides settings per agent; use `null` to disable an agent. If the configured approval option is unavailable, the request is cancelled. The backend determines the scope and persistence of `allow_always`.
+</details>
 
-**ACP hooks:** `events` matches `update.sessionUpdate`. Scripts run in the session directory and read one JSON line from stdin. A backend might report a completed edit like this:
+<details>
+<summary>What data does an ACP script receive?</summary>
+
+When `events` matches `update.sessionUpdate`, Pi runs the script in the session’s working directory and sends one line of JSON to standard input. A completed edit might look like this:
 
 ```json
 {
@@ -151,399 +798,66 @@ Install and sign in to your ACP CLI, then configure it in your user `~/.pi/agent
     "toolCallId": "call-7",
     "status": "completed",
     "content": [
-      { "type": "diff", "path": "/workspace/demo/main.ts", "oldText": "before", "newText": "after" }
+      {
+        "type": "diff",
+        "path": "/workspace/demo/main.ts",
+        "oldText": "before",
+        "newText": "after"
+      }
     ]
   }
 }
 ```
 
-`agentId` is the settings key; `sessionId` identifies the **ACP backend** session, not the Pi session. `update` is the SDK-validated [ACP `SessionUpdate`](https://agentclientprotocol.com/protocol/v1/prompt-turn). Fields vary by event: `status` and `content` above may be omitted or arrive separately. Correlate them by `toolCallId`. Hooks do not block the backend; don't use them to format files concurrently.
+`agentId` is the name in your settings. `sessionId` belongs to the external assistant, not Pi. In an [ACP update](https://agentclientprotocol.com/protocol/v1/prompt-turn), `status` and `content` can be absent or arrive separately. Match them by `toolCallId`.
 
-### ask_user
+The assistant doesn’t wait for scripts to finish. Don’t have them rewrite a file the assistant is still editing.
 
-<!-- screenshot: the dialog with ? header, multi-select checkboxes, None of the above, custom answer input, and compact key hints -->
-![ask_user](https://github.com/beixiyo/pi-exts/releases/download/media/ask-user.png)
+</details>
 
-The agent gets an `ask_user` tool for clarifying requirements and decisions before acting on assumptions. It investigates facts available in code or docs itself and asks about remaining uncertainties. Pass related questions together in `questions: [...]`; answers return as a Q/A list.
+## pretty-cat theme
 
-- **Key hints** use compact symbols: `^` = Ctrl, `⌥` = Alt, `⇧` = Shift, `⌘` = Super, `↵` = Enter. Keys are highlighted; descriptions stay dim.
-- **Input** wraps automatically; **Shift+Enter / Ctrl+J** inserts a newline. Ordinary **←/→** moves the cursor; **↑/↓** moves through options (or through text when there is no list).
-- **Alt+←/→** revisits questions while preserving text and selections. **Enter** confirms the current answer; on the last question it submits the batch, or returns to a question needing confirmation. Edited answers require reconfirmation.
-- With `multiple: true`, **Tab** toggles choices and **Enter** submits checked choices plus custom text. An exclusive **None of the above** choice is automatically appended. Enter without any choice or custom text shows a warning instead of canceling; explicitly checking None returns `(none selected)`.
-- Free-input questions still accept empty text. **Esc** cancels and returns only still-confirmed answers; unanswered questions and cancellation are never treated as approval. Non-interactive modes (`-p` / RPC / JSON) return an error instead of opening a dialog.
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "askUser": {
-      "placeholder": "Custom answer (empty = use selection)" // editor hint when the tool call omits one
-    }
-  }
-}
-```
-
-### /yank
-
-<!-- screenshot: the picker in answers mode with expanded code blocks -->
-![/yank](https://github.com/beixiyo/pi-exts/releases/download/media/yank.png)
-
-Pick content from the conversation and copy it — exactly as it was written.
-
-- **Tab** cycles three modes: **answers** (each reply), **codes** (all code blocks flat), **questions** (each user message)
-- **→ / ←** expand or collapse a reply's code blocks (answers mode)
-- **Type** to fuzzy-filter by label and description
-- **↑↓** move · **enter** copy · **esc** cancel (mouse clicks supported)
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "yank": {
-      "maxTurns": 20,          // max turns listed per role
-      "maxUnits": 300,         // max list items in total
-      "previewWidth": 48,      // first-line preview width in columns
-      "maxVisible": 12,        // picker rows visible at once
-      "defaultMode": "answers" // answers | codes | questions
-    }
-  }
-}
-```
-
-### /rename
-
-Names the session automatically after the first turn settles, using a cheap model of your choice (never overwrites an existing name). `/rename <title>` names it directly; `/rename` regenerates from the recent conversation.
-
-```jsonc
-// ~/.pi/agent/settings.json — optional; omit to follow pi's default model
-{
-  "@jl-org/pi-exts": {
-    "autoRename": {
-      "model": "zai/glm-5.3-flash", // "provider/model" or "provider/model:thinking"
-      "thinkingLevel": "minimal", // off | minimal | low | medium | high | xhigh | max
-      "maxLen": 24                // max title length in characters
-    }
-  }
-}
-```
-
-### /status
-
-<!-- screenshot: the session status card with the resume command highlighted -->
-![/status](https://github.com/beixiyo/pi-exts/releases/download/media/status.png)
-
-Appends a persistent card to the transcript (not sent to the LLM) with session name, ID, session file, a ready-to-paste resume command, cwd, git branch, model, and context usage. The same info is automatically copied to the clipboard — paste it into another agent or a fresh session to pick up where you left off.
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "statusCard": {
-      "copyToClipboard": true // auto-copy the plain-text version when /status runs
-    }
-  }
-}
-```
-
-### Statusline
-
-<!-- screenshot: full-width footer with model/thinking/branch on the left, context% + quotas on the right, extension statusRow below, and session-name badge on the input border -->
-![statusline](https://github.com/beixiyo/pi-exts/releases/download/media/statusline.png)
-
-A declarative footer: left/right segment lists, per-segment colors (theme color, truecolor hex, or `auto` for usage-based coloring), provider quotas refreshed in the background, and a session-name badge embedded in the input border (delegates to the existing editor — works with [pi-vim](https://www.npmjs.com/package/pi-vim)).
-
-Main-row segments — left: `model`, `thinking`, `branch`, `sessionName`; right: `context`, `quota` (expands to that provider's quota segments). Quota providers: GLM Coding Plan (zai), OpenAI Codex subscription (ChatGPT sign-in, via the same `/wham/usage` endpoint as codex CLI's `/status`), OpenRouter, DeepSeek, OpenAI (admin key). Only the current model's provider quota is fetched and shown; switching models refetches immediately.
-
-To debug a missing quota: start pi with `QUOTA_DEBUG=1` and check `/tmp/quota-debug.log` (per-provider ok/failed/no-credential lines with server code+msg)
-
-`contextStyle` — how the context segment is rendered: `pct-used` (default, `ctx 42% 84K` — percentage plus absolute tokens), `pct` (`ctx 42% used`), `pct-total` (`ctx 42%/200K`), `used-total` (`ctx 84K/200K`). `labels` — override the built-in English texts (`ctx`, `used`, `thinking`, `noModel`) for your locale; quota `% used` suffixes follow `labels.used` too.
-
-```jsonc
-// ~/.pi/agent/settings.json — optional; this is the full default
-{
-  "@jl-org/pi-exts": {
-    "statusline": {
-      "left": [
-        { "type": "model", "color": "#4aa5f0" },
-        { "type": "thinking", "color": "#c678dd" },
-        { "type": "branch", "color": "#98c379" }
-      ],
-      "right": [
-        { "type": "context", "color": "auto" },
-        { "type": "quota", "color": "auto" }
-      ],
-      "contextStyle": "pct-used",           // pct | pct-used | pct-total | used-total
-      "labels": {                            // built-in texts, override per locale
-        "ctx": "ctx", "used": "used", "thinking": "thinking", "noModel": "no-model"
-      },
-      "autoLevels": {                       // 'auto' coloring: normal is a palette cycled per segment; warn/danger are unified alert colors
-        "warnAt": 70, "dangerAt": 90,
-        "normal": ["#4aa5f0", "#6dc7a8", "#42b3c2", "#98c379"], "warn": "#e5c07b", "danger": "#c24038"
-      },
-      "separator": { "left": " · ", "right": "  ", "color": "#7f848e" },
-      "statusRow": { "enabled": true, "color": "muted" },  // dedicated extension-status row (footer line 2)
-      "hiddenStatusKeys": [],               // extension status keys to hide from the status row (none by default)
-      "quotaRefreshMs": 60000,              // quota refresh throttle
-      "badge": {                            // session-name badge on the input border
-        "enabled": true,
-        "bg": "#4aa5f0",                    // fg defaults to auto-contrast
-        "maxWidth": null                    // null = follow editor width
-      }
-    }
-  }
-}
-```
-
-### Slash anywhere
-
-<!-- screenshot: typing mid-sentence with "$" triggering the command autocomplete -->
-![slash anywhere](https://github.com/beixiyo/pi-exts/releases/download/media/slash-anywhere.png)
-
-pi only offers command completion when `/` starts the line. This adds mid-sentence completion: type `$cmd` after a space to trigger automatically, or `/cmd` + Tab manually. The `$` channel suggests **skills only** by default (`autoSources`); the `/` + Tab channel suggests everything (commands, prompts, skills). Line-leading `/` command-name and argument completion keeps pi's built-in behavior; the exception is a later `$cmd` token on such a line, which the mid-sentence auto channel serves first (e.g. referencing another skill after a completed one).
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "slashAnywhere": {
-      "autoTriggerChars": ["$"],    // single symbols that auto-trigger; '/' always works via Tab
-      "autoSources": ["skill"]     // what the "$" channel suggests: extension | prompt | skill, any combination
-    }
-  }
-}
-```
-
-### Project symbol references
-
-<!-- screenshot: typing "#p" triggering project symbol completion with kind, file location, and detail -->
-![symbol reference](https://github.com/beixiyo/pi-exts/releases/download/media/symbol-reference.png)
-
-Type `#create` at the start of a line or after whitespace to query project symbols after an 80ms pause. A bare `#` does not query. Selecting a candidate inserts a reference such as `#createDebug lib/debug.ts:12`. Candidates show kind, location and detail.
-
-Uses the `vv-mcp` CLI from [vv-mcp.nvim](https://github.com/beixiyo/vv-mcp.nvim), available on PATH. You can replace it with your own tool:
+Choose `pretty-cat` in `/settings` or put `theme` at the top level of `settings.json`. This Tokyo Night theme matches the default statusline and inline code colors.
 
 ```json
-{
-  "@jl-org/pi-exts": {
-    "symbolReference": {
-      "enabled": true,
-      "debounceMs": 80,
-      "timeoutMs": 30000,
-      "maxResults": 50,
-      "command": ["vv-mcp", "lsp", "--operation", "workspace_symbols", "--uri", "{cwd}", "--query", "{query}", "--output-format", "json", "--max-results", "{limit}"],
-      "insertTemplate": "#{name} {path}:{line}"
-    }
-  }
-}
+{ "theme": "pretty-cat" }
 ```
 
-- `command` contains the executable followed by separate arguments; no shell evaluation. Supports `{cwd}` (session directory), `{query}` (without `#`) and `{limit}`. Commands and arguments support leading `~` / `~/` and `$VAR` / `${VAR}` expansion. Unset variables stay unchanged; `$$` escapes `$`. Query text is not expanded
-- `insertTemplate` supports `{name}`, `{path}`, `{line}`, `{character}`, `{kind}`, `{container}` and `{detail}`. Absolute file paths become relative to the session directory
-- Custom tools print a JSON array on stdout: `[{"name":"createDebug","path":"lib/debug.ts","line":12,"character":17,"kind":"Function"}]`. `name`, `path` and `line` are required; positions are **1-based**, `character` defaults to 1, and description fields are optional. Also accepts vv-mcp's `{ "symbols": { "file path": [{ "name": "…", "range": "12:17-12:28", "kind": "Function" }] } }`. Entries without a usable location are skipped rather than assigned an invented line
-- Empty results: `[]` or `{"symbols":{}}`. Report failures using a nonzero exit code with stderr details. Failures show no candidates and at most one warning per session; subsequent input can retry
-- Configure in `~/.pi/agent/settings.json` or a trusted project's `.pi/settings.json`
+To skip the theme, turn it off in `pi config` or replace the package’s entry in the `packages` array with:
 
-### Tool icons
-
-<!-- screenshot: Nerd Font icons for file edits, shell commands, codemode summaries, and fenced code blocks -->
-![tool icons](https://github.com/beixiyo/pi-exts/releases/download/media/tool-icons.png)
-
-Decorates native Pi tool headers, ACP tool cards, MCP tools (`mcp__*`), and assistant markdown code blocks with Nerd Font icons (`vv-icons` data).
-
-- **File tools** (`read`, `write`, `edit`): match filenames and extensions (e.g. `package.json`, `.ts`, `.rs`).
-- **Shell commands** (`bash`, `powershell`): resolve the first executable after stripping `cd` / `export` / inline env assignments / `#` comments (e.g. `git`, `gh`, `pnpm`, `bun`, `vitest`, `node`, `python`, `docker`), stripping `$ ` when matched and falling back to `sh` otherwise.
-- **`ask_user` & `codemode`**: `ask_user` shows `?`; `codemode` appends deduplicated icons of its inner tool calls to the title line.
-- **Code blocks**: assistant fenced code blocks display a colored language icon and label above the opening fence.
-
-> Requires a Nerd Font in your terminal. Disable if glyphs render as missing boxes:
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "toolIcons": {
-      "enabled": true
-    }
-  }
-}
-```
-
-### Tool & thinking grouping (`tool-group`)
-
-<table>
-  <tr>
-    <th>Before — stock timeline</th>
-    <th>After — <code>tool-group</code> (collapsed + level 2/3)</th>
-  </tr>
-  <tr>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-before.png" alt="stock pi tool and thinking timeline" width="420" /></td>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/tool-group-after.png" alt="pi with tool-group folding" width="420" /></td>
-  </tr>
-</table>
-
-Groups consecutive tool calls (including `edit`, `write`, `codemode`, and MCP tools) and thinking blocks in-place along the transcript timeline, starting a fresh section whenever non-empty assistant prose, a user message, or an error appears. Leaves `registerToolRenderer` untouched, so `tool-icons`, `diff-highlight`, and third-party renderers continue working unchanged:
-
-- **Three-level disclosure**: collapsed 1-line summary (with `vv-icons` glyphs, thought counts, and nested `codemode` counts) ↔ click summary for an interleaved 1-line list of thoughts and calls ↔ click any row to open its native Pi card or full thinking Markdown inline
-- **Live while running, folded when done**: shows active running calls and streaming thoughts live, then folds them automatically once finished; standalone thoughts above prose fold to a clickable 1-line bar and stay synced with `Ctrl+T`
-- **Keyboard & command**: `Ctrl+O` toggles expansion globally; `/tool-group toggle | expand | collapse | thinking | status` works without a mouse
-
-```jsonc
-// ~/.pi/agent/settings.json — all fields optional
-{
-  "@jl-org/pi-exts": {
-    "toolGroup": {
-      "enabled": true,
-      "defaultCollapsed": true,          // collapse settled groups to a 1-line summary
-      "runningBehavior": "show-running", // "show-running" | "expand-group" | "collapse"
-      "minGroupSize": 1,                 // consecutive calls needed to form a group (1..50; default 1 keeps single calls compact too)
-      "soloFoldTools": ["codemode"],     // tools that still fold alone when minGroupSize > 1
-      "alwaysVisibleTools": ["ask_user"],// tools kept ungrouped that split adjacent groups
-      "keepErrorsVisible": true,         // show 1-line error preview under collapsed groups
-      "foldThinking": true,              // fold thinking blocks (absorbed into tool groups or 1-line above prose)
-      "thinkingRunningBehavior": "show", // "show" (live while streaming, fold when done) | "collapse"
-      "absorbThinking": true,            // merge thinking from tool-only steps into their tool group
-      "showThinkingCount": true,         // show thought count in group summary headers
-      "showThinkingPreview": true,       // show summary preview text on collapsed thinking rows
-      "expandNativeOnMemberOpen": false, // also expand Pi's full output when opening level 3
-      "showIcons": true,                 // show vv-icons Nerd Font glyphs (defaults to toolIcons.enabled)
-      "showDuration": true,              // show elapsed duration on headers and rows
-      "showCodemodeChildren": true,      // surface nested codemode call counts
-      "maxSummaryItems": 5,              // max tool kinds shown on header (1..20)
-      "maxCodemodeSummaryItems": 4,      // max nested tool kinds shown in codemode summary (1..20)
-      "paddingY": 1,                     // vertical padding rows inside fold bars (0..3; default 1, matching Pi cards)
-      "colors": {                        // theme bg token | hex/oklch/okhsl | "transparent"
-        "headerBg": "selectedBg",        // collapsed / open header bar background
-        "errorHeaderBg": "toolErrorBg",  // header & preview background when calls failed
-        "listBg": "customMessageBg",     // level-2 expanded list drawer background
-        "thinkingBg": "toolPendingBg"    // standalone thinking bar background
-      },
-      "commandName": "tool-group"        // slash command name; set false to disable
-    }
-  }
-}
-```
-
-### Diff syntax highlighting
-
-<table>
-  <tr>
-    <th>Before — stock diff</th>
-    <th>After — <code>diff-highlight</code></th>
-  </tr>
-  <tr>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-before.png" alt="stock pi diff" width="420" /></td>
-    <td><img src="https://github.com/beixiyo/pi-exts/releases/download/media/diff-highlight-after.png" alt="pi with diff-highlight" width="420" /></td>
-  </tr>
-</table>
-
-Adds syntax highlighting and clean full-bleed diff shading to the built-in `edit` tool without replacing its execution logic:
-
-- **Neutral card background**: replaces the green `toolSuccessBg` card background with a neutral `toolPendingBg` surface (`cardBg` is configurable).
-- **Full-bleed rows + word-level tint**: added/removed lines span the full card width with subtle tinted backgrounds (`vv-git.nvim` dark defaults; auto-blended for light themes), with stronger word-level highlights on changed tokens — keeping syntax foreground colors intact.
-- **Hunk-aware & safe**: highlights old/new hunks separately to preserve multi-line comments and strings within each hunk, sanitizes embedded terminal escape sequences, preserves whitespace on wrap, and stays grapheme-safe for Emoji and combining characters.
-
-```jsonc
-// ~/.pi/agent/settings.json — all fields optional
-{
-  "@jl-org/pi-exts": {
-    "diffHighlight": {
-      "enabled": true,
-      "appearance": "auto",          // "auto" | "dark" | "light"
-      "cardBg": "toolPendingBg",     // theme bg token | hex/oklch/okhsl | "native" | "transparent"
-      "fallbackBg": "transparent",   // "transparent" | "card" | theme bg token | color
-      "fullBleed": true,             // extend diff row background across horizontal padding
-      "dark": {
-        "addLine": "#323C33",
-        "delLine": "#2D1615",
-        "addWord": "#3E5633",
-        "delWord": "#621D21"
-      },
-      "light": {                     // optional explicit colors; otherwise mixed from theme bg
-        "lineMix": 0.12,
-        "wordMix": 0.28
-      },
-      "wordDiff": {
-        "enabled": true,
-        "minSimilarity": 0.25,       // skip word highlights on unrelated lines (0..1)
-        "maxTokens": 240,            // per-side LCS token budget (1..1000)
-        "pairing": "equal"           // "equal" | "none"
-      },
-      "tabWidth": 3,                 // tab expansion width (1..16)
-      "indentWrappedLines": true,
-      "syntax": {
-        "enabled": true,
-        "plainFg": "text",
-        "contextFg": "toolDiffContext",
-        "filenames": {},             // e.g. { ".myrc": "bash", "Dockerfile": false }
-        "extensions": {}             // e.g. { "mts": "typescript", "txt": false }
-      }
-    }
-  }
-}
-```
-
-### Inline code background
-
-Renders markdown inline `` `code` `` with a colored background block. Fenced code blocks are untouched. See the Before/After comparison at the top for the effect.
-
-> Note: relies on ANSI passthrough in pi's markdown pipeline. If a pi update breaks it, the extension simply has no effect.
-
-```jsonc
-// ~/.pi/agent/settings.json — optional
-{
-  "@jl-org/pi-exts": {
-    "mdCodeBg": {
-      "enabled": true,
-      "fg": "#42b3c2",   // text color
-      "bg": "#313244"    // background color
-    }
-  }
-}
-```
-
-## Theme: pretty-cat
-
-The package ships the **pretty-cat** theme — a Tokyo Night–derived palette that the statusline and inline-code defaults are tuned against. Select it in `/settings`, or:
-
-```jsonc
-// ~/.pi/agent/settings.json
-{
-  "theme": "pretty-cat"
-}
-```
-
-Don't want it? Use `pi config` or filter it out:
-
-```jsonc
+```json
 { "source": "npm:@jl-org/pi-exts", "themes": [] }
 ```
 
-## Configuration scope
+## Privacy and permissions
 
-All extension settings live under the top-level `"@jl-org/pi-exts"` key in `~/.pi/agent/settings.json` (global) and `<project>/.pi/settings.json` (merged per second-level extension key, so overriding one extension in a project does not wipe other global extension configs). After editing, run `/reload` or restart pi. Invalid values fall back to defaults — a broken config never breaks the footer or commands.
+- **Model requests:** automatic naming sends your first message to the title model. Running `/rename` without a title uses recent conversation text. Scheduled tasks can call tools and change files just like a normal request. Check the instructions before scheduling them.
+- **Local programs:** ACP, scripts, and `#` completion run programs you configure. Use only commands you trust. The default `vv-mcp` tool may start Neovim.
+- **Background tasks:** `bg` and `/bg` run shell commands with your local permissions, not in a sandbox. Commands and logs can contain sensitive data. The model can read task output.
+- **Clipboard:** `/yank`, `/status` (by default), and `y` in `/bg` and `/changes` copy text. Check local paths and session details before sharing.
 
-## Privacy & security
+<details>
+<summary>Local files and quota checks</summary>
 
-- **Reads**: `settings.json`, `auth.json` (read-only — quota providers look up their own API keys), session data via pi APIs.
-- **Network**: only provider quota/billing endpoints (z.ai / bigmodel.cn, chatgpt.com/backend-api, openrouter.ai, api.deepseek.com, api.openai.com), and only for providers whose keys exist in `auth.json`. Plus one LLM call per session for auto-rename, using your configured model.
-- **Symbol CLI**: completion executes a configured local program; only use trusted commands. The default vv-mcp may start a managed Neovim instance
-- **Writes**: extensions themselves write nothing outside pi's own session-name API. Clipboard writes happen only on explicit actions (`/yank`, `/status`) — with OSC 52 forwarding when inside tmux.
-- Quota endpoints need specific key types (e.g. OpenRouter/OpenAI management keys); if absent, the segment is simply skipped.
+- The extensions read Pi settings and session records. Pi stores the title and scheduled tasks in the session. A temporary lock file beside it prevents duplicate runs across windows. Pi caches model lists in `~/.pi/agent/acp-catalog/` and file comparisons in `~/.pi/agent/changes/`.
+- The statusline checks only the current provider. It uses credentials from `auth.json` or the relevant environment variable and never changes `auth.json`. Providers include `api.z.ai`, `open.bigmodel.cn`, `chatgpt.com/backend-api/wham/usage`, `openrouter.ai`, `api.deepseek.com`, and `api.openai.com`. For `agy`, it runs the CLI’s `/usage` command.
+- Inside tmux, the extensions use OSC 52 to send copied text to your terminal.
 
-## Other packages I use daily
+</details>
+
+## Other packages I use
 
 | Package | What it does |
-|---------|--------------|
-| [`pi-mcp-adapter`](https://www.npmjs.com/package/pi-mcp-adapter) | MCP (Model Context Protocol) adapter — use any MCP server with pi |
-| [`pi-subagents`](https://www.npmjs.com/package/pi-subagents) | Delegation and scripted multi-agent workflows |
-| [`pi-vim`](https://www.npmjs.com/package/pi-vim) | Vim-style modal editing for pi's editor |
-| [`@ff-labs/pi-fff`](https://www.npmjs.com/package/@ff-labs/pi-fff) | FFF-powered fuzzy file and content search |
+| --- | --- |
+| [`pi-subagents`](https://www.npmjs.com/package/pi-subagents) | Delegate tasks to several assistants or script the order of work |
+| [`pi-vim`](https://www.npmjs.com/package/pi-vim) | Use Vim keys in Pi’s input box |
+| [`@ff-labs/pi-fff`](https://www.npmjs.com/package/@ff-labs/pi-fff) | Fuzzy-search filenames and file contents |
 
-```jsonc
-// ~/.pi/agent/settings.json
+Add the packages you want to the `packages` array in `settings.json`:
+
+```json
 {
   "packages": [
-    "npm:pi-mcp-adapter",
     "npm:pi-subagents",
     "npm:pi-vim",
     "npm:@ff-labs/pi-fff"

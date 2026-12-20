@@ -21,19 +21,18 @@ import { fetchQuotas, type QuotaSegment } from '../../lib/quota'
 import { SessionBadgeEditor } from './badge'
 import { CONFIG } from './config'
 import { createRender } from './render'
-import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusTone } from './segments'
+import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusStyle, type StatusTone } from './segments'
 
 const STATUS_TONES = new Set<StatusTone>(['accent', 'warning', 'error', 'success'])
 
-function parseStatusTonePayload(payload: unknown): { key: string; tone?: StatusTone } | undefined {
+function parseStatusTonePayload(payload: unknown): ({ key: string } & StatusStyle) | undefined {
   if (!payload || typeof payload !== 'object') return undefined
-  const { key, tone } = payload as { key?: unknown; tone?: unknown }
+  const { key, tone, target } = payload as Record<string, unknown>
   if (typeof key !== 'string' || !key) return undefined
-  if (tone === undefined || tone === null) return { key, tone: undefined }
-  if (typeof tone === 'string' && STATUS_TONES.has(tone as StatusTone)) {
-    return { key, tone: tone as StatusTone }
-  }
-  return undefined
+  if (tone === undefined || tone === null) return { key }
+  if (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone)) return undefined
+  if (target !== undefined && (typeof target !== 'string' || !target)) return undefined
+  return { key, tone: tone as StatusTone, target }
 }
 
 function parseAcpUsageUpdate(payload: unknown): AcpContextUsage | undefined {
@@ -59,7 +58,7 @@ export default function(pi: ExtensionAPI) {
   let lastFetch = 0
   let fetching = false
   let fetchSeq = 0
-  const statusTones = new Map<string, StatusTone>()
+  const statusStyles = new Map<string, StatusStyle>()
   /** 当前会话上下文（session_start 后可用），refreshQuota 读它的 model.provider / model.id */
   let currentCtx: ExtensionContext | undefined
 
@@ -92,7 +91,7 @@ export default function(pi: ExtensionAPI) {
     if (ctx.mode !== 'tui') return
     currentCtx = ctx
     acpContextUsage = undefined
-    statusTones.clear()
+    statusStyles.clear()
     void refreshQuota()
 
     // 输入框徽标：延迟一拍包装。局部扩展先于 package（pi-vim 等）初始化，
@@ -113,7 +112,7 @@ export default function(pi: ExtensionAPI) {
 
       const leftTexts = createLeftTexts(ctx, footerData)
       const rightTexts = createRightTexts(ctx, () => quota, () => acpContextUsage)
-      const statusItems = createStatusItems(footerData, (key) => statusTones.get(key))
+      const statusItems = createStatusItems(footerData, (key) => statusStyles.get(key))
       const render = createRender(theme, leftTexts, rightTexts, statusItems)
 
       return { render, invalidate() {}, dispose }
@@ -144,10 +143,11 @@ export default function(pi: ExtensionAPI) {
   pi.events.on('statusline:status-tone', (payload) => {
     const parsed = parseStatusTonePayload(payload)
     if (!parsed) return
-    const prev = statusTones.get(parsed.key)
-    if (prev === parsed.tone) return
-    if (parsed.tone) statusTones.set(parsed.key, parsed.tone)
-    else statusTones.delete(parsed.key)
+    const { key, ...style } = parsed
+    const prev = statusStyles.get(key)
+    if (prev?.tone === style.tone && prev?.target === style.target) return
+    if (style.tone) statusStyles.set(key, style)
+    else statusStyles.delete(key)
     requestRender?.()
   })
 
@@ -159,6 +159,6 @@ export default function(pi: ExtensionAPI) {
   })
 
   pi.on('session_shutdown', () => {
-    statusTones.clear()
+    statusStyles.clear()
   })
 }

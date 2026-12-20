@@ -90,19 +90,24 @@ export function sanitizeStatusText(text: string): string {
     .trim()
 }
 
-/** 扩展状态独立行的一条清洗后状态项（可选由扩展经事件声明主题语义色） */
+/** 扩展状态可声明的主题语义色 */
 export type StatusTone = 'accent' | 'warning' | 'error' | 'success'
 
-export interface StatusRowItem {
+export interface StatusStyle {
+  tone?: StatusTone
+  /** 只给清洗后文本中首次匹配的片段上色，省略时整项上色 */
+  target?: string
+}
+
+export interface StatusRowItem extends StatusStyle {
   key: string
   text: string
-  tone?: StatusTone
 }
 
 /** 构造扩展状态独立行条目取数函数：hiddenStatusKeys 过滤 + 清洗 + 可选语义色 */
 export function createStatusItems(
   footerData: ReadonlyFooterDataProvider,
-  getTone?: (key: string) => StatusTone | undefined,
+  getStyle?: (key: string) => StatusStyle | undefined,
 ): () => StatusRowItem[] {
   return () =>
     [...footerData.getExtensionStatuses()]
@@ -110,7 +115,7 @@ export function createStatusItems(
       .map(([key, status]) => ({
         key,
         text: sanitizeStatusText(status),
-        tone: getTone?.(key),
+        ...getStyle?.(key),
       }))
       .filter((item) => item.text.length > 0)
 }
