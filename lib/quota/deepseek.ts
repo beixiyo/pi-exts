@@ -6,6 +6,7 @@
  * 金额为字符串，预充值制无百分比/重置概念，多币种各成一段
  */
 import type { ProviderAdapter, ProviderCredential, QuotaSegmentBase } from './types'
+import { isStr } from '../is'
 
 const SYMBOL: Record<string, string> = { CNY: '¥', USD: '$' }
 
@@ -26,7 +27,7 @@ export const deepseekAdapter: ProviderAdapter = {
     for (const info of payload.balance_infos ?? []) {
       const total = Number(info.total_balance)
       if (!Number.isFinite(total)) continue
-      const currency = typeof info.currency === 'string' ? info.currency : ''
+      const currency = isStr(info.currency) ? info.currency : ''
       segments.push({ text: `DS ${SYMBOL[currency] ?? ''}${total.toFixed(2)}`, pct: null })
     }
     return segments

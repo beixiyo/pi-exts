@@ -10,7 +10,8 @@
  * 凭证：auth.json providers["openai-codex"] 的 OAuth access（pi 自动刷新写回）；
  * 临近过期（<1min）直接抛错静默跳过，避免拿死 token 打 401
  */
-import { asNumber, asObject, fmtDuration } from './parse'
+import { asRecord } from '../is'
+import { asNumber, fmtDuration } from './parse'
 import type { ProviderAdapter, ProviderCredential, QuotaSegmentBase } from './types'
 
 /** 窗口秒数 → 显示标签；未知长度按小时数展示 */
@@ -25,13 +26,13 @@ function windowLabel(seconds: number): string {
  * （纯函数，供 codex.test.ts 覆盖两种套餐形态）
  */
 export function parseUsageWindows(payload: unknown, nowMs: number = Date.now()): QuotaSegmentBase[] {
-  const limit = asObject(asObject(asObject(payload)?.rate_limit))
+  const limit = asRecord(asRecord(payload)?.rate_limit)
   const segments: QuotaSegmentBase[] = []
   let resetLabel: string | undefined
   let resetsAt: number | undefined
 
   for (const field of ['primary_window', 'secondary_window'] as const) {
-    const win = asObject(limit?.[field])
+    const win = asRecord(limit?.[field])
     if (!win) continue
     const pct = asNumber(win.used_percent)
     const seconds = asNumber(win.limit_window_seconds)

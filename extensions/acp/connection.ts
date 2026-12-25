@@ -13,6 +13,7 @@ import { Readable, Writable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { AgentConfig } from './config'
 import { isKnownUpdateType } from './update-types'
+import { isObj, isStr } from '../../lib/is'
 
 const CANCEL_GRACE_MS = 250
 const KILL_GRACE_MS = 150
@@ -66,11 +67,11 @@ export function launch(agent: AgentConfig, cwd: string, handlers: ClientHandlers
         transform(message, controller) {
           if ('method' in message && !('id' in message) && message.method === methods.client.session.update) {
             const params = message.params
-            if (params && typeof params === 'object' && 'update' in params) {
+            if (isObj(params) && 'update' in params) {
               const update = params.update
               if (
-                update && typeof update === 'object' && 'sessionUpdate' in update
-                && typeof update.sessionUpdate === 'string' && !isKnownUpdateType(update.sessionUpdate)
+                isObj(update) && 'sessionUpdate' in update
+                && isStr(update.sessionUpdate) && !isKnownUpdateType(update.sessionUpdate)
               ) return
             }
           }

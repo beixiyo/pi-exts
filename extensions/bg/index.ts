@@ -6,6 +6,7 @@ import { plainText } from './logs'
 import { TaskRegistry } from './registry'
 import { type CompletionItem, formatCompletionMessage, progressLine, renderCompletions, summarize, taskBadge, taskLine } from './renderer'
 import { createBgTool } from './tool'
+import { isArr } from '../../lib/is'
 
 const CHECK = 'pi-exts:bg-check'
 const FINISHED = 'pi-exts:bg-finished'
@@ -105,5 +106,5 @@ type CompletionPayload = CompletionItem | CompletionItem[]
 
 function readCompletions(details: CompletionPayload | undefined): CompletionItem[] {
   if (!details) return []
-  return Array.isArray(details) ? details : [details]
+  return isArr(details) ? details : [details]
 }

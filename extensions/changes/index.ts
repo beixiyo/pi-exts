@@ -15,6 +15,7 @@ import { collectGitChanges, collectSessionChanges, computeTurnChanges, formatByt
 import { ChangesStore, type ChangesStoreOptions, type TurnChangesEntryData } from './store'
 import { CHANGES_TURN_ENTRY, renderTurnChangesBar } from './turn-bar'
 import { openChangesViewer } from './viewer'
+import { isArr, isObj, isStr } from '../../lib/is'
 
 const COMMAND_ACTIONS = [
   { value: 'open', label: 'open', description: 'Open interactive changes reviewer' },
@@ -41,6 +42,7 @@ export function registerChangesExtension(
   let currentCwd = process.cwd()
   let currentProjectTrusted = false
   let hostTui: TUI | undefined
+  let active = false
 
   const syncHeadAsync = (sessionId: string, cwd: string) => {
     void readGitHead(cwd)
@@ -63,6 +65,12 @@ export function registerChangesExtension(
   })
 
   pi.on('session_start', (_event, ctx) => {
+    active = ctx.mode === 'tui'
+    if (!active) {
+      currentSessionId = ''
+      hostTui = undefined
+      return
+    }
     currentSessionId = ctx.sessionManager.getSessionId()
     currentCwd = ctx.cwd
     currentProjectTrusted = ctx.isProjectTrusted?.() ?? false
@@ -71,7 +79,7 @@ export function registerChangesExtension(
     syncHeadAsync(currentSessionId, currentCwd)
 
     // 捕获 TUI 实例以判断当前终端是否支持视口滚轮（同 acp 扩展）
-    if (ctx.hasUI && ctx.mode === 'tui') {
+    if (ctx.hasUI) {
       ctx.ui.setWidget?.('changes-host', (tui) => {
         hostTui = tui
         return { render: () => [], invalidate() {} }
@@ -80,6 +88,7 @@ export function registerChangesExtension(
   })
 
   pi.on('session_shutdown', () => {
+    active = false
     currentSessionId = ''
     hostTui = undefined
     store.dispose()
@@ -87,6 +96,7 @@ export function registerChangesExtension(
 
   // 每轮开始清空本轮内存基线，隔离上一轮的改动
   pi.on('agent_start', (_event, ctx) => {
+    if (!active) return
     const sessionId = ctx.sessionManager.getSessionId()
     currentCwd = ctx.cwd
     if (sessionId !== currentSessionId) {
@@ -98,6 +108,7 @@ export function registerChangesExtension(
 
   // 同时拦截顶层调用与 codemode 嵌套调用（包含 parentToolCallId），仅只读预捕获基线，不阻断工具
   pi.on('tool_call', (event) => {
+    if (!active) return
     if (event.toolName !== 'edit' && event.toolName !== 'write') return
     const rawPath = toolPath(event.input)
     if (!rawPath) return
@@ -105,12 +116,14 @@ export function registerChangesExtension(
   })
 
   pi.on('tool_execution_end', (event) => {
+    if (!active) return
     if (event.toolName !== 'edit' && event.toolName !== 'write') return
     store.commitCapture(event.toolCallId, !event.isError)
   })
 
   // 订阅 ACP 后端广播的工具更新，收集其中的 diff 路径与首次 oldText
   const unsubAcp = pi.events?.on?.('acp:session-update', (payload: unknown) => {
+    if (!active) return
     for (const diff of extractAcpDiffs(payload)) {
       store.recordAcpDiff(diff.path, diff.oldText)
     }
@@ -118,6 +131,7 @@ export function registerChangesExtension(
 
   // 每轮结束结算本轮净改动：归档到磁盘缓存并在本轮底部追加折叠条
   pi.on('agent_end', (_event, ctx) => {
+    if (!active) return
     const cwd = ctx.cwd || currentCwd
     const turnChanges = computeTurnChanges(store.takeActiveTurnSnapshots(), cwd, config, store.diffCache)
     const entryData = store.saveTurnArchive(cwd, turnChanges)
@@ -135,6 +149,10 @@ export function registerChangesExtension(
         return matches.length > 0 ? matches.map((item) => ({ ...item })) : null
       },
       async handler(args, ctx) {
+        if (ctx.mode !== 'tui') {
+          ctx.ui.notify(`/${config.commandName} requires TUI mode`, 'warning')
+          return
+        }
         const sessionId = ctx.sessionManager.getSessionId()
         currentCwd = ctx.cwd
         currentProjectTrusted = ctx.isProjectTrusted?.() ?? false
@@ -225,22 +243,22 @@ export function registerChangesExtension(
 
 /** 从 ACP acp:session-update 事件载荷中提取 diff 块（未知格式安全忽略） */
 export function extractAcpDiffs(payload: unknown): Array<{ path: string; oldText: string | null | undefined }> {
-  if (!payload || typeof payload !== 'object') return []
+  if (!isObj(payload)) return []
   const update = (payload as { update?: unknown }).update
-  if (!update || typeof update !== 'object') return []
+  if (!isObj(update)) return []
 
   const kind = (update as { sessionUpdate?: unknown }).sessionUpdate
   if (kind !== 'tool_call' && kind !== 'tool_call_update') return []
 
   const content = (update as { content?: unknown }).content
-  if (!Array.isArray(content)) return []
+  if (!isArr(content)) return []
 
   const diffs: Array<{ path: string; oldText: string | null | undefined }> = []
   for (const block of content) {
-    if (!block || typeof block !== 'object') continue
+    if (!isObj(block)) continue
     const rec = block as Record<string, unknown>
-    if (rec.type !== 'diff' || typeof rec.path !== 'string' || !rec.path.trim()) continue
-    const oldText = typeof rec.oldText === 'string' || rec.oldText === null ? rec.oldText : undefined
+    if (rec.type !== 'diff' || !isStr(rec.path) || !rec.path.trim()) continue
+    const oldText = isStr(rec.oldText) || rec.oldText === null ? rec.oldText : undefined
     diffs.push({ path: rec.path, oldText })
   }
   return diffs

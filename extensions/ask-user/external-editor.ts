@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { isNum } from '../../lib/is'
 
 /** 按与 Pi 核心一致的规则与信任边界解析外部编辑器命令 */
 export function resolveExternalEditorCommand(options?: ExternalEditorSettingsOptions): string {
@@ -224,7 +225,7 @@ export async function editInExternalEditor(options: ExternalEditorOptions): Prom
     if (exit !== 0) {
       return {
         status: 'failed',
-        message: `External editor exited with ${typeof exit === 'number' ? `code ${exit}` : exit}; answer unchanged`,
+        message: `External editor exited with ${isNum(exit) ? `code ${exit}` : exit}; answer unchanged`,
       }
     }
     const raw = readFileSync(filePath, 'utf-8')

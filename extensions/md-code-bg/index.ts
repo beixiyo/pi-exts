@@ -19,6 +19,7 @@
  */
 import type { ExtensionAPI, ExtensionContext, MarkdownMessageType, Theme, ThemeBg, ThemeColor } from '@earendil-works/pi-coding-agent'
 import { loadConfig, type MdCodeBgConfig } from './config'
+import { isFn } from '../../lib/is'
 
 const DEFAULT_RESET = '\x1b[39m\x1b[49m'
 const FENCE_SPLIT_RE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$))/g
@@ -80,7 +81,7 @@ function resolveRestoreAnsi(messageType: MarkdownMessageType, theme?: Theme): st
 
 function readFgAnsi(theme: Theme | undefined, token: ThemeColor): string | undefined {
   const getter = (theme as Partial<Theme> | undefined)?.getFgAnsi
-  if (typeof getter !== 'function') return undefined
+  if (!isFn(getter)) return undefined
   try {
     return getter.call(theme, token) || undefined
   }
@@ -91,7 +92,7 @@ function readFgAnsi(theme: Theme | undefined, token: ThemeColor): string | undef
 
 function readBgAnsi(theme: Theme | undefined, token: ThemeBg): string | undefined {
   const getter = (theme as Partial<Theme> | undefined)?.getBgAnsi
-  if (typeof getter !== 'function') return undefined
+  if (!isFn(getter)) return undefined
   try {
     return getter.call(theme, token) || undefined
   }

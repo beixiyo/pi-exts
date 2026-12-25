@@ -2,6 +2,7 @@ import { getLanguageFromPath, highlightCode, type Theme, type ThemeColor } from 
 import { backgroundAnsi, mixColors, stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
 import { basename } from 'node:path'
 import { type CardBgSpec, DEFAULTS, type DiffHighlightConfig, type FallbackBgSpec, type SyntaxConfig, type WordDiffConfig } from './config'
+import { isFn } from '../../lib/is'
 
 const ANSI_CSI_RE = /^\x1b\[([0-9;]*)([A-Za-z])/
 const UNSAFE_CTRL_RE = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g
@@ -310,7 +311,7 @@ export function resolveDiffPalette(
 ): DiffPalette | undefined {
   const colors = (theme as Partial<Theme>).colors
   const getColorMode = (theme as Partial<Theme>).getColorMode
-  if (!colors || typeof getColorMode !== 'function') return undefined
+  if (!colors || !isFn(getColorMode)) return undefined
 
   const mode = getColorMode.call(theme)
   const effectiveAppearance = config.appearance === 'auto'
@@ -360,10 +361,10 @@ export function resolveContainerBgAnsi(
   if (spec.kind === 'transparent') return null
   if (spec.kind === 'token') {
     const getBgAnsi = (theme as Partial<Theme>).getBgAnsi
-    return typeof getBgAnsi === 'function' ? getBgAnsi.call(theme, spec.token) : null
+    return isFn(getBgAnsi) ? getBgAnsi.call(theme, spec.token) : null
   }
   const getColorMode = (theme as Partial<Theme>).getColorMode
-  return typeof getColorMode === 'function' ? backgroundAnsi(spec.color, getColorMode.call(theme)) : null
+  return isFn(getColorMode) ? backgroundAnsi(spec.color, getColorMode.call(theme)) : null
 }
 
 /**
@@ -690,7 +691,7 @@ function highlightWithHljs(
     // 若 highlightCode 因未注册语言或内部异常回退为全量 mdCodeBlock 色，则统一降级为普通前景，
     // 避免把未高亮代码染成 mdCodeBlock（如 dark 主题下的全绿）
     const getFgAnsi = (theme as Partial<Theme>).getFgAnsi
-    if (typeof getFgAnsi === 'function') {
+    if (isFn(getFgAnsi)) {
       const mdAnsi = getFgAnsi.call(theme, 'mdCodeBlock')
       const textAnsi = getFgAnsi.call(theme, 'text')
       if (mdAnsi !== textAnsi) {
@@ -902,11 +903,11 @@ function highlightMarkdownInline(text: string, theme: Theme, baseColor: ThemeCol
 }
 
 function boldIfSupported(theme: Theme, text: string): string {
-  return typeof theme.bold === 'function' ? theme.bold(text) : text
+  return isFn(theme.bold) ? theme.bold(text) : text
 }
 
 function italicIfSupported(theme: Theme, text: string): string {
-  return typeof theme.italic === 'function' ? theme.italic(text) : text
+  return isFn(theme.italic) ? theme.italic(text) : text
 }
 
 function computeAllWordRanges(

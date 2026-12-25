@@ -3,6 +3,7 @@ import type { AssistantMessage, AssistantMessageEventStream, UserMessage } from 
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import type { AgentConfig } from './config'
 import { abortable } from './connection'
+import { isNum, isObj, isStr } from '../../lib/is'
 
 /** 在 Pi 把 custom 转为 user 前收集当前轮排队的真实用户消息 */
 export function collectUserInput(messages: readonly { role: string; content?: unknown }[]): UserInput | null {
@@ -16,7 +17,7 @@ export function collectUserInput(messages: readonly { role: string; content?: un
   for (const [index, { content }] of users.entries()) {
     // 后端可能直接拼接文本块，显式保留不同用户消息之间的边界
     if (index > 0) blocks.push({ type: 'text', text: '\n\n' })
-    if (typeof content === 'string') blocks.push({ type: 'text', text: content })
+    if (isStr(content)) blocks.push({ type: 'text', text: content })
     else blocks.push(...content)
   }
 
@@ -25,7 +26,7 @@ export function collectUserInput(messages: readonly { role: string; content?: un
 
 /** ACP 保存对话历史；只转换当前的真实用户内容 */
 export function userPrompt(content: UserInput, image: boolean): ContentBlock[] {
-  if (typeof content === 'string') return [{ type: 'text', text: content }]
+  if (isStr(content)) return [{ type: 'text', text: content }]
   return content.map((block) =>
     block.type === 'text' ? block : image
       ? { type: 'image', data: block.data, mimeType: block.mimeType }
@@ -50,7 +51,7 @@ export async function permission(
         optionId = request.options.find((option) => option.kind === 'allow_once')?.optionId
       }
     }
-    if (optionId === undefined && ctx?.hasUI && ctx.mode === 'tui' && request.options.length) {
+    if (optionId === undefined && ctx?.hasUI && request.options.length) {
       const labels = request.options.map((option, i) => `${i + 1}. ${option.name}`)
       try {
         const selected = await abortable(
@@ -66,12 +67,12 @@ export async function permission(
 }
 
 function nonNegativeNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+  return isNum(value) && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 /** 合并部分 ACP 后端在 PromptResponse 上附带的 token 用量明细 */
 export function applyPromptUsage(usage: AssistantMessage['usage'], raw: unknown): void {
-  if (!raw || typeof raw !== 'object') return
+  if (!isObj(raw)) return
   const data = raw as Record<string, unknown>
   const input = nonNegativeNumber(data.inputTokens)
   const output = nonNegativeNumber(data.outputTokens)

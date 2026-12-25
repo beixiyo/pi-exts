@@ -3,7 +3,7 @@ import type { Theme } from '@earendil-works/pi-coding-agent'
 import type { AutocompleteProvider, Component, Focusable, KeybindingsManager, TUI } from '@earendil-works/pi-tui'
 import { Key, matchesKey, Text } from '@earendil-works/pi-tui'
 import { formatKeyHint } from '../../lib/key-hints'
-import { type Answer, AskUserSelectComponent, type OneQuestion } from './dialog'
+import { type Answer, AskUserSelectComponent, type OneQuestion, summarizeAnswer } from './dialog'
 import { formatKeys } from './keys'
 
 /** 一个 custom UI 实例承载整组问题，Alt+左右切题不会销毁编辑器 */
@@ -205,7 +205,7 @@ export class AskUserQuestionnaire implements Component, Focusable {
     if (current) current.focused = false
     const fields = this.config.questions.map((question, index) => {
       const answer = this.answers.get(index)
-      const text = answer === undefined ? '(omitted)' : (Array.isArray(answer) ? answer.join(', ') || '(none)' : answer || '(empty)')
+      const text = answer === undefined ? '(omitted)' : summarizeAnswer(question, answer)
       const safe = text.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ' ')
       return `${index + 1}. ${review.labels?.[index] ?? question.question}: ${safe.length > 160 ? `${safe.slice(0, 159)}…` : safe}`
     })
@@ -215,13 +215,17 @@ export class AskUserQuestionnaire implements Component, Focusable {
       tui,
       theme,
       kb,
-      question: { question: 'Review answers · select a field to edit', options: ['Submit', ...fields, 'Decline form'], allowCustomAnswer: false },
-      onSubmit: (answer) => {
-        if (answer === 'Submit') this.finish('completed')
-        else if (answer === 'Decline form') this.finish('declined')
-        else if (typeof answer === 'string') {
-          const index = fields.indexOf(answer)
-          if (index < 0) return
+      question: {
+        question: 'Review answers · select a field to edit',
+        options: [{ label: 'Submit' }, ...fields.map((label) => ({ label })), { label: 'Decline form' }],
+        allowCustomAnswer: false,
+      },
+      onSubmit: ({ selected: [choice] }) => {
+        if (choice === undefined) return
+        if (choice === 0) this.finish('completed')
+        else if (choice === fields.length + 1) this.finish('declined')
+        else {
+          const index = choice - 1
           this.reviewDialog!.focused = false
           this.reviewDialog = undefined
           this.editingFromReview = { index, previous: this.answers.get(index) }

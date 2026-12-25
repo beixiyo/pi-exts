@@ -44,6 +44,7 @@ export function registerToolGroupExtension(
   let currentCtx: ExtensionContext | undefined
   let streamingMessage: AgentMessage | undefined
   let isAgentRunning = false
+  let active = false
   const liveCalls = new Map<string, LiveCallState>()
 
   // 惰性缓存：同一次 session/事件版本内多个组件共享同一份分组结果，避免每帧重复扫历史
@@ -108,14 +109,15 @@ export function registerToolGroupExtension(
   }
 
   const bindContext = (ctx: ExtensionContext, resetState: boolean) => {
+    active = ctx.mode === 'tui'
     currentCtx = ctx
     sessionManager = ctx.sessionManager
-    if (resetState) {
+    if (resetState || !active) {
       streamingMessage = undefined
       isAgentRunning = false
       liveCalls.clear()
       controller.resetUiState()
-      syncGlobalToolsCollapsed(ctx.ui)
+      if (active) syncGlobalToolsCollapsed(ctx.ui)
     }
     markDirty()
   }
@@ -134,6 +136,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('session_shutdown', () => {
+    active = false
     streamingMessage = undefined
     isAgentRunning = false
     liveCalls.clear()
@@ -142,6 +145,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('agent_start', (_event, ctx) => {
+    if (!active) return
     currentCtx = ctx
     sessionManager = ctx.sessionManager
     isAgentRunning = true
@@ -149,6 +153,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('message_start', (event, ctx) => {
+    if (!active) return
     currentCtx = ctx
     sessionManager = ctx.sessionManager
     if (event.message.role === 'assistant') {
@@ -162,6 +167,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('message_update', (event, ctx) => {
+    if (!active) return
     currentCtx = ctx
     if (event.message.role === 'assistant') {
       streamingMessage = event.message
@@ -170,6 +176,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('message_end', (event, ctx) => {
+    if (!active) return
     currentCtx = ctx
     if (event.message.role === 'assistant') {
       streamingMessage = undefined
@@ -178,7 +185,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('tool_execution_start', (event, ctx) => {
-    if (event.parentToolCallId) return
+    if (!active || event.parentToolCallId) return
     currentCtx = ctx
     sessionManager = ctx.sessionManager
     isAgentRunning = true
@@ -197,7 +204,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('tool_execution_update', (event, ctx) => {
-    if (event.parentToolCallId) return
+    if (!active || event.parentToolCallId) return
     currentCtx = ctx
     const existing = liveCalls.get(event.toolCallId)
     const now = options.now ? options.now() : Date.now()
@@ -215,7 +222,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('tool_execution_end', (event, ctx) => {
-    if (event.parentToolCallId) return
+    if (!active || event.parentToolCallId) return
     currentCtx = ctx
     const existing = liveCalls.get(event.toolCallId)
     const now = options.now ? options.now() : Date.now()
@@ -243,6 +250,7 @@ export function registerToolGroupExtension(
   })
 
   pi.on('agent_end', (_event, ctx) => {
+    if (!active) return
     currentCtx = ctx
     streamingMessage = undefined
     isAgentRunning = false
@@ -277,6 +285,10 @@ export function registerToolGroupExtension(
         return matches.length > 0 ? matches.map((item) => ({ ...item })) : null
       },
       async handler(args, ctx) {
+        if (ctx.mode !== 'tui') {
+          ctx.ui.notify(`/${config.commandName} requires TUI mode`, 'warning')
+          return
+        }
         currentCtx = ctx
         sessionManager = ctx.sessionManager
         const tokens = args.trim().toLowerCase().split(/\s+/).filter(Boolean)

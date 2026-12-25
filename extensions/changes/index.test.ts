@@ -606,4 +606,54 @@ describe('changes 交互式审阅面板 viewer', () => {
     viewer.handleInput('\x1b')
     expect(done).toHaveBeenCalledOnce()
   })
+
+  it('RPC 模式下不追踪改动，也不强行打开 TUI 面板', async () => {
+    const workDir = makeTempDir('changes-rpc-work-')
+    const rootDir = makeTempDir('changes-rpc-cache-')
+
+    const fileA = join(workDir, 'a.ts')
+    writeFileSync(fileA, 'const a = 1\n', 'utf8')
+    const listeners = new Map<string, Array<(event: unknown, ctx: ExtensionContext) => void>>()
+    const appendedEntries: Array<{ type: string; data: unknown }> = []
+    const notifications: string[] = []
+    const custom = vi.fn()
+    let handler!: (args: string, ctx: ExtensionContext) => Promise<void>
+
+    const ctx = {
+      cwd: workDir,
+      hasUI: true,
+      mode: 'rpc',
+      isProjectTrusted: () => false,
+      sessionManager: { getSessionId: () => 'session-rpc' },
+      ui: { notify: (msg: string) => notifications.push(msg), custom },
+    } as unknown as ExtensionContext
+    const pi = {
+      on(name: string, fn: (event: unknown, ctx: ExtensionContext) => void) {
+        listeners.set(name, [...(listeners.get(name) ?? []), fn])
+      },
+      appendEntry(type: string, data: unknown) {
+        appendedEntries.push({ type, data })
+      },
+      registerEntryRenderer() {},
+      registerCommand(_name: string, def: { handler: (args: string, ctx: ExtensionContext) => Promise<void> }) {
+        handler = def.handler
+      },
+    } as unknown as ExtensionAPI
+
+    registerChangesExtension(pi, DEFAULTS, { storeOptions: { rootDir } })
+    const emit = (name: string, payload: unknown = {}) => {
+      for (const fn of listeners.get(name) ?? []) fn(payload, ctx)
+    }
+    emit('session_start', { type: 'session_start', reason: 'startup' })
+    emit('agent_start')
+    emit('tool_call', { toolCallId: 'c1', toolName: 'edit', input: { path: 'a.ts' } })
+    writeFileSync(fileA, 'const a = 2\n', 'utf8')
+    emit('tool_execution_end', { toolCallId: 'c1', toolName: 'edit', isError: false })
+    emit('agent_end')
+    expect(appendedEntries).toHaveLength(0)
+
+    await handler('', ctx)
+    expect(custom).not.toHaveBeenCalled()
+    expect(notifications.at(-1)).toBe('/changes requires TUI mode')
+  })
 })

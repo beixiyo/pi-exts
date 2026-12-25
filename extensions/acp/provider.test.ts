@@ -13,6 +13,7 @@ import type { AskUserQuestionnaire, QuestionnaireResult } from '../ask-user/ques
 import { BINDING_ENTRY, findBinding } from './bindings'
 import { discover, modelEntries, readCatalog, writeCatalog } from './catalog'
 import type { AgentConfig } from './config'
+import { commandHash } from './config'
 import { createProvider } from './provider'
 
 const model = { id: 'fake', provider: 'acp', api: 'acp-stdio' } as Model<'acp-stdio'>
@@ -232,6 +233,33 @@ describe('ACP stdio', () => {
     expect((await result.result()).stopReason).toBe('stop')
     expect(f.select).not.toHaveBeenCalled()
     expect(f.log('elicitation')).toEqual([{ action: 'accept', content: { color: 'b', name: 'Alice', enabled: false, labels: ['x'] } }])
+  })
+
+  it('把 _other / __other 伴随字段并入对应选择题，在同一题里勾选并补充自定义答案', async () => {
+    const f = setup()
+    Object.assign(f.ctx, { mode: 'tui', hasUI: true })
+    const result = prompt(f.create(), 'elicit-other')
+    await vi.waitFor(() => expect(f.custom).toHaveBeenCalledOnce())
+    const dialog = f.dialog()
+    const first = dialog.render(90).join('\n')
+    expect(first).toContain('Question 1/2')
+    expect(first).toContain('Custom answer (added to checked items)')
+    expect(first).not.toContain('Optional free-form answer')
+    dialog.handleInput('\t') // Red
+    dialog.handleInput('\x1b[B')
+    dialog.handleInput('\x1b[B')
+    dialog.handleInput('\t') // Blue
+    dialog.handleInput('purple')
+    dialog.handleInput('\r')
+    expect(dialog.render(90).join('\n')).toContain('Describe a custom size')
+    dialog.handleInput('XXL') // 单选题的自定义文本替代选项
+    dialog.handleInput('\r')
+    const review = dialog.render(90).join('\n')
+    expect(review).toContain('Red, Blue, purple')
+    expect(review).toContain('XXL')
+    dialog.handleInput('\r') // Submit
+    await result.result()
+    expect(f.log('elicitation')).toEqual([{ action: 'accept', content: { q1: ['1', '3'], q1_other: 'purple', q2__other: 'XXL' } }])
   })
 
   it('修改后切走的可选题必须明确确认或省略', async () => {
@@ -529,5 +557,79 @@ describe('ACP stdio', () => {
     expect(f.log('prompt')).toHaveLength(1)
     expect((await prompt(provider, 'recovered').result()).stopReason).toBe('stop')
     expect(f.log('prompt')[1]?.sessionId).not.toBe(f.log('prompt')[0]?.sessionId)
+  })
+})
+
+describe('ACP 插话转发', () => {
+  const textOf = (message: { content: { type: string; text?: string }[] }) =>
+    message.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('')
+  const waitForChunk = (f: ReturnType<typeof setup>, text: string) =>
+    vi.waitFor(() => expect(f.event.mock.calls.some(([data]) => data.update.content?.text === text)).toBe(true))
+
+  it.each([
+    ['再发 session/prompt（Antigravity）', { FAKE_AGENT_NAME: 'Antigravity ACP Server' }, 'prompt'],
+    ['_session/steering 扩展', { FAKE_STEERING: '1' }, 'steering'],
+  ])('%s：插话立即送达后端，Pi 投递该消息时接管剩余回复而不重复派发', async (_name, flags, method) => {
+    const f = setup({}, flags)
+    const provider = f.create()
+    const first = prompt(provider, 'steer-wait')
+    await waitForChunk(f, 'part1')
+
+    expect(await provider.steer('also blue')).toBe(true)
+    const head = await first.result()
+    expect(head.stopReason).toBe('stop')
+    expect(textOf(head)).toBe('part1')
+
+    // Pi 在上一段回复结束后投递排队的插话消息
+    const tail = await prompt(provider, 'also blue').result()
+    expect(tail.stopReason).toBe('stop')
+    expect(textOf(tail)).toBe('part2:also blue')
+    expect(f.log('prompt')).toHaveLength(method === 'prompt' ? 2 : 1)
+    if (method === 'steering') expect(f.log('steering')[0]?.prompt).toEqual([{ type: 'text', text: 'also blue' }])
+    // 后端回合结束后才提交绑定，下一轮仍接回同一会话
+    expect(findBinding(f.session, { agentId: 'fake', cwd: f.cwd, commandHash: commandHash(f.agent) })?.sessionId).toBe(f.log('prompt')[0]?.sessionId)
+  })
+
+  it('后端不支持插话时交回 Pi 排队', async () => {
+    const f = setup()
+    const provider = f.create()
+    const first = prompt(provider, 'hold')
+    await waitForChunk(f, 'late frame')
+    expect(await provider.steer('later')).toBe(false)
+    expect((await first.result()).stopReason).toBe('stop')
+  })
+
+  it('插话后 Pi 没有接管时取消后端回合', async () => {
+    const f = setup({}, { FAKE_AGENT_NAME: 'Antigravity ACP Server' })
+    const provider = f.create()
+    const first = prompt(provider, 'steer-wait')
+    await waitForChunk(f, 'part1')
+    expect(await provider.steer('never delivered')).toBe(true)
+    await first.result()
+    provider.settle()
+    await vi.waitFor(() => expect(f.log('cancel')).toHaveLength(1))
+  })
+})
+
+describe('RPC 模式表单', () => {
+  it('公布表单能力，并用逐题对话框回答合并了伴随字段的表单', async () => {
+    const f = setup()
+    const replies = ['[ ] Red', '[ ] Blue', 'Other (type your own answer)', 'Other (type your own answer)']
+    f.select.mockImplementation(async (_title, labels) => {
+      const reply = replies.shift()!
+      return labels.find((label) => label.startsWith(reply))
+    })
+    const inputs = ['purple', 'XXL']
+    const input = vi.fn(async () => inputs.shift())
+    Object.assign(f.ctx, { mode: 'rpc', hasUI: true })
+    Object.assign(f.ctx.ui, { input })
+
+    expect((await prompt(f.create(), 'elicit-other').result()).stopReason).toBe('stop')
+    expect(f.log('initialize')[0]?.clientCapabilities?.elicitation).toEqual({ form: {} })
+    expect(f.custom).not.toHaveBeenCalled()
+    expect(f.select.mock.calls[0]![0]).toBe('fake · Choose a color\n(1/2) Which colors do you like?')
+    // 可选题提供跳过
+    expect(f.select.mock.calls[0]![1]).toContain('Skip (leave unanswered)')
+    expect(f.log('elicitation')).toEqual([{ action: 'accept', content: { q1: ['1', '3'], q1_other: 'purple', q2__other: 'XXL' } }])
   })
 })

@@ -42,6 +42,7 @@ import {
   formatThinkingRow,
   isSingleToolGroup,
 } from './summary'
+import { isArr, isFn, isNum, isStr } from '../../lib/is'
 
 const BRIDGE_KEY = Symbol.for('@jl-org/pi-exts/tool-group/bridge-v2')
 const OSC133_ZONE_START = '\x1b]133;A\x07'
@@ -88,7 +89,7 @@ export function createToolGroupController(options: ControllerOptions): ToolGroup
   const registerComponent = (component: ToolExecutionInternal) => {
     seenComponents.add(component)
     const id = component.toolCallId
-    if (typeof id === 'string' && id) {
+    if (isStr(id) && id) {
       components.set(id, component)
     }
     if (component.ui) {
@@ -98,7 +99,7 @@ export function createToolGroupController(options: ControllerOptions): ToolGroup
 
   const resetMemberNativeExpanded = (memberId: string) => {
     const comp = components.get(memberId)
-    if (!comp || !comp.expanded || typeof comp.setExpanded !== 'function') return
+    if (!comp || !comp.expanded || !isFn(comp.setExpanded)) return
     inInternalSetExpanded = true
     try {
       comp.setExpanded(false)
@@ -633,13 +634,13 @@ export function createToolGroupController(options: ControllerOptions): ToolGroup
 
     const theme = options.getTheme()
     const contentChildren = component.contentContainer?.children
-    if (!theme || !Array.isArray(contentChildren)) {
+    if (!theme || !isArr(contentChildren)) {
       lastAssistantHitRegions.delete(component)
       return origRender.call(component, width)
     }
 
     assistantComponents.add(component)
-    const outputPad = typeof component.outputPad === 'number' ? component.outputPad : 1
+    const outputPad = isNum(component.outputPad) ? component.outputPad : 1
     const mdTheme = component.markdownTheme ?? safeGetMarkdownTheme()
     const lines: string[] = []
     const regions: AssistantHitRegion[] = []

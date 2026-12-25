@@ -22,28 +22,29 @@ import { SessionBadgeEditor } from './badge'
 import { CONFIG } from './config'
 import { createRender } from './render'
 import { type AcpContextUsage, createLeftTexts, createRightTexts, createStatusItems, type StatusSpan, type StatusStyle, type StatusTone } from './segments'
+import { isArr, isNum, isObj, isStr } from '../../lib/is'
 
 const STATUS_TONES = new Set<StatusTone>(['accent', 'warning', 'error', 'success'])
 
 function parseStatusSpans(raw: unknown): readonly StatusSpan[] | undefined | null {
   if (raw === undefined || raw === null) return undefined
-  if (!Array.isArray(raw)) return null
+  if (!isArr(raw)) return null
   const spans: StatusSpan[] = []
   for (const entry of raw) {
-    if (!entry || typeof entry !== 'object') return null
+    if (!isObj(entry)) return null
     const { tone, target } = entry as Record<string, unknown>
-    if (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone)) return null
-    if (typeof target !== 'string' || !target) return null
+    if (!isStr(tone) || !STATUS_TONES.has(tone as StatusTone)) return null
+    if (!isStr(target) || !target) return null
     spans.push({ tone: tone as StatusTone, target })
   }
   return spans.length > 0 ? spans : undefined
 }
 
 function parseStatusTonePayload(payload: unknown): ({ key: string } & StatusStyle) | undefined {
-  if (!payload || typeof payload !== 'object') return undefined
+  if (!isObj(payload)) return undefined
   const { key, tone, spans } = payload as Record<string, unknown>
-  if (typeof key !== 'string' || !key) return undefined
-  if (tone !== undefined && tone !== null && (typeof tone !== 'string' || !STATUS_TONES.has(tone as StatusTone))) return undefined
+  if (!isStr(key) || !key) return undefined
+  if (tone !== undefined && tone !== null && (!isStr(tone) || !STATUS_TONES.has(tone as StatusTone))) return undefined
   const parsedSpans = parseStatusSpans(spans)
   if (parsedSpans === null) return undefined
   return {
@@ -63,16 +64,16 @@ function isSameStatusStyle(prev: StatusStyle | undefined, next: StatusStyle): bo
 }
 
 function parseAcpUsageUpdate(payload: unknown): AcpContextUsage | undefined {
-  if (!payload || typeof payload !== 'object') return undefined
+  if (!isObj(payload)) return undefined
 
   const { agentId, update } = payload as { agentId?: unknown; update?: unknown }
-  if (typeof agentId !== 'string' || !update || typeof update !== 'object') return undefined
+  if (!isStr(agentId) || !isObj(update)) return undefined
 
   const { sessionUpdate, used, size } = update as { sessionUpdate?: unknown; used?: unknown; size?: unknown }
   if (
     sessionUpdate !== 'usage_update'
-    || typeof used !== 'number' || !Number.isFinite(used) || used < 0
-    || typeof size !== 'number' || !Number.isFinite(size) || size <= 0
+    || !isNum(used) || !Number.isFinite(used) || used < 0
+    || !isNum(size) || !Number.isFinite(size) || size <= 0
   ) return undefined
 
   return { agentId, tokens: used, contextWindow: size, percent: (used / size) * 100 }

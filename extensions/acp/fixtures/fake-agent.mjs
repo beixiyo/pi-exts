@@ -15,13 +15,17 @@ const state = () => process.env.FAKE_NO_MODELS ? {} : process.env.FAKE_LEGACY ? 
 const sessionFile = sessionId => join(dir, sessionId)
 let authenticated = false
 let finishCancelled
+/** steer-wait 运行中等待插话；收到后用插话文本继续 */
+let pendingSteer
+const promptSteering = () => Boolean(process.env.FAKE_AGENT_NAME)
 const handlers = conn => ({
   initialize(params) {
     log('initialize', params)
     return { protocolVersion: 1, authMethods: [{ id: 'fake-login', name: 'Login' }], agentCapabilities: {
       loadSession: true, sessionCapabilities: { close: {}, ...(!process.env.FAKE_NO_RESUME && { resume: {} }) },
       promptCapabilities: { image: !process.env.FAKE_NO_IMAGE },
-    } }
+    }, ...(process.env.FAKE_AGENT_NAME && { agentInfo: { name: process.env.FAKE_AGENT_NAME, version: '0.0.0' } }),
+    ...(process.env.FAKE_STEERING && { _meta: { steering: { supported: true } } }) }
   },
   unstable_closeSession(params) {
     log('close', params)
@@ -61,6 +65,23 @@ const handlers = conn => ({
     const { sessionId, prompt } = params
     const update = value => conn.notify(methods.client.session.update, { sessionId, update: value })
     const input = prompt.find(item => item.type === 'text')?.text ?? ''
+    // 仿 Antigravity：运行中再发 prompt 会立即结束旧请求，并在新请求下继续回答
+    if (pendingSteer && promptSteering()) {
+      const resume = pendingSteer
+      pendingSteer = undefined
+      resume(input)
+      await delay(30)
+      await update({ sessionUpdate: 'agent_message_chunk', content: text(`part2:${input}`) })
+      return { stopReason: 'end_turn' }
+    }
+    if (input === 'steer-wait') {
+      await update({ sessionUpdate: 'agent_message_chunk', content: text('part1') })
+      const steered = await new Promise(resolve => { pendingSteer = resolve })
+      if (promptSteering()) return { stopReason: 'end_turn' }
+      await delay(30)
+      await update({ sessionUpdate: 'agent_message_chunk', content: text(`part2:${steered}`) })
+      return { stopReason: 'end_turn' }
+    }
     await update({ sessionUpdate: 'agent_thought_chunk', content: text('thinking') })
     if (input === 'crash') {
       const helper = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'ignore'] })
@@ -97,6 +118,16 @@ const handlers = conn => ({
           ...scope, mode: 'form',
           requestedSchema: input === 'elicit-empty' || input === 'elicit-integer'
             ? { type: 'object', properties: { value: input === 'elicit-empty' ? { type: 'string', enum: [] } : { type: 'integer' } }, required: ['value'] }
+            : input === 'elicit-other'
+            // agy 1.6.4 实际发出的结构（q1_other），以及 omp/Tern 的 `__other` 写法
+            ? { type: 'object', properties: {
+              q1: { type: 'array', title: 'Which colors do you like?', items: { anyOf: [
+                { const: '1', title: 'Red' }, { const: '2', title: 'Green' }, { const: '3', title: 'Blue' },
+              ] } },
+              q1_other: { type: 'string', title: 'Other', description: 'Optional free-form answer to: Which colors do you like?' },
+              q2: { type: 'string', title: 'Which size?', oneOf: [{ const: '1', title: 'S' }, { const: '2', title: 'M' }] },
+              q2__other: { type: 'string', title: 'Other', description: 'Describe a custom size' },
+            } }
             : { type: 'object', properties: { color: { type: 'string', oneOf: [
             { const: 'b', title: 'Blue' }, { const: 'g', title: 'Green' },
           ] }, ...(input === 'elicit-defaults' && {
@@ -157,6 +188,15 @@ app.onRequest('session/set_model', value => value, ({ params }) => {
   log('legacy-set', params)
   model.currentValue = params.modelId
   return {}
+})
+// 仿 claude-agent-acp / codex-acp 的插话扩展
+app.onRequest('_session/steering', value => value, ({ params }) => {
+  log('steering', params)
+  if (!pendingSteer) return { outcome: 'promptRequired' }
+  const resume = pendingSteer
+  pendingSteer = undefined
+  resume(params.prompt.find(item => item.type === 'text')?.text ?? '')
+  return { outcome: 'injected' }
 })
 app.onNotification(m.session.cancel, ({ client, params }) => handlers(client).cancel(params))
 app.connect(ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)))

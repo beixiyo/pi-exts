@@ -1,4 +1,5 @@
 import { readExtensionConfig, type SettingsReadOptions } from '../../lib/settings'
+import { isArr, isNum, isStr } from '../../lib/is'
 
 /** 读取 symbolReference 配置；不可信项目不能覆盖可执行命令 */
 export function loadConfig(options: SettingsReadOptions = {}): SymbolReferenceConfig {
@@ -6,19 +7,19 @@ export function loadConfig(options: SettingsReadOptions = {}): SymbolReferenceCo
   const command = raw.command === undefined
     ? ['vv-mcp', 'lsp', '--operation', 'workspace_symbols', '--uri', '{cwd}', '--query', '{query}', '--output-format', 'json', '--max-results', '{limit}']
     : raw.command
-  if (!Array.isArray(command) || command.length === 0 || command.some((arg) => typeof arg !== 'string') || !command[0].trim()) {
+  if (!isArr(command) || command.length === 0 || !command.every(isStr) || !command[0]!.trim()) {
     throw new Error('symbolReference.command must be a non-empty string array')
   }
 
   const number = (key: string, fallback: number, min: number) => {
     const value = raw[key]
     if (value === undefined) return fallback
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > 2_147_483_647) {
+    if (!isNum(value) || !Number.isSafeInteger(value) || value < min || value > 2_147_483_647) {
       throw new Error(`symbolReference.${key} must be an integer >= ${min}`)
     }
     return value
   }
-  if (raw.insertTemplate !== undefined && (typeof raw.insertTemplate !== 'string' || !raw.insertTemplate.trim())) {
+  if (raw.insertTemplate !== undefined && (!isStr(raw.insertTemplate) || !raw.insertTemplate.trim())) {
     throw new Error('symbolReference.insertTemplate must be a non-empty string')
   }
 

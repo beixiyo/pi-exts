@@ -1,6 +1,7 @@
 /** 为问卷编辑器解析当前会话的补全提供者与外部编辑器配置 */
 import { type ExtensionContext, type ExtensionUIContext, getAgentDir, SettingsManager } from '@earendil-works/pi-coding-agent'
 import type { AutocompleteProvider } from '@earendil-works/pi-tui'
+import { isFn, isNum } from '../../lib/is'
 
 /** 以 ui 实例为粒度缓存捕获到的最终补全链，随 session 重建/reload 自动释放 */
 const captured = new WeakMap<object, { provider?: AutocompleteProvider }>()
@@ -11,7 +12,7 @@ const captured = new WeakMap<object, { provider?: AutocompleteProvider }>()
  * 首次调用发生在工具执行期间，晚于各扩展的 session_start，因此能拿到完整补全链末端与合并后的 triggerCharacters
  */
 export function resolveAutocompleteProvider(ui: ExtensionUIContext | undefined): AutocompleteProvider | undefined {
-  if (!ui || typeof ui.addAutocompleteProvider !== 'function') return undefined
+  if (!ui || !isFn(ui.addAutocompleteProvider)) return undefined
   let slot = captured.get(ui)
   if (!slot) {
     slot = {}
@@ -34,7 +35,7 @@ export function resolveEditorSupport(
     { projectTrusted: ctx.isProjectTrusted?.() ?? false },
   )
   const rawMaxVisible = settings.getAutocompleteMaxVisible()
-  const autocompleteMaxVisible = typeof rawMaxVisible === 'number' && Number.isInteger(rawMaxVisible) && rawMaxVisible >= 3 && rawMaxVisible <= 20
+  const autocompleteMaxVisible = isNum(rawMaxVisible) && Number.isInteger(rawMaxVisible) && rawMaxVisible >= 3 && rawMaxVisible <= 20
     ? rawMaxVisible
     : undefined
   return {

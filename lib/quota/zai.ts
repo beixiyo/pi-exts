@@ -5,7 +5,9 @@
  * 产出三段：5h 窗口、周窗口、周重置倒计时
  * 响应 unit 3 为 5h 窗口、unit 6 为周窗口；百分比优先，缺省由计数换算
  */
+import { asNumber, fmtDuration } from './parse'
 import type { ProviderAdapter, ProviderCredential, QuotaSegmentBase } from './types'
+import { asRecord, isArr, isNum, isStr } from '../is'
 
 interface QuotaWindow extends QuotaSegmentBase {
   resetsAt?: number
@@ -14,25 +16,6 @@ interface QuotaWindow extends QuotaSegmentBase {
 const ORIGINS: Record<string, string> = {
   zai: 'https://api.z.ai',
   'zai-coding-cn': 'https://open.bigmodel.cn',
-}
-
-/** 剩余时间：142h → 5d22h / 3.2h → 3h12m / 40m → 40m */
-function fmtDuration(ms: number): string {
-  const minutes = Math.max(0, Math.round(ms / 60_000))
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 48) return `${hours}h${minutes % 60}m`
-  return `${Math.floor(hours / 24)}d${hours % 24}h`
-}
-
-function asObject(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined
-}
-
-function asNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 /** 单窗口解析：优先响应自带百分比，缺省由计数（currentValue/usage）换算 */
@@ -53,17 +36,17 @@ function quotaWindow(prefix: string, limit: Record<string, unknown>): QuotaWindo
  * 带上服务端 code+msg，供 QUOTA_DEBUG 排查；垃圾形态容错返回空段
  */
 export function parseQuotaSegments(payload: unknown): QuotaSegmentBase[] {
-  const root = asObject(payload)
-  if (root && (root.success === false || (typeof root.code === 'number' && root.code !== 200))) {
-    throw new Error(`zai quota api: code=${String(root.code)} msg=${typeof root.msg === 'string' ? root.msg : ''}`)
+  const root = asRecord(payload)
+  if (root && (root.success === false || (isNum(root.code) && root.code !== 200))) {
+    throw new Error(`zai quota api: code=${String(root.code)} msg=${isStr(root.msg) ? root.msg : ''}`)
   }
-  const data = asObject(root?.data)
+  const data = asRecord(root?.data)
   const segments: QuotaSegmentBase[] = []
   let weeklyReset: number | undefined
 
-  const limits = Array.isArray(data?.limits) ? data.limits : []
+  const limits = isArr(data?.limits) ? data.limits : []
   for (const raw of limits) {
-    const limit = asObject(raw)
+    const limit = asRecord(raw)
     if (!limit) continue
     if (limit.type !== 'TOKENS_LIMIT' && limit.type !== 'CREDIT_LIMIT') continue
     if (limit.unit === 3) {

@@ -16,6 +16,7 @@ import { LRUCache } from '../../lib/lru-cache'
 import { getAgentDir } from '../../lib/settings'
 import type { ChangesConfig } from './config'
 import { TextDiffCache } from './text-diff'
+import { isArr, isNum, isRecord, isStr } from '../../lib/is'
 
 const MANIFEST_VERSION = 1
 const TURN_ARCHIVE_VERSION = 1
@@ -740,14 +741,14 @@ function measureDirBytes(dirPath: string): number {
 }
 
 function parseManifest(raw: unknown): SessionManifest | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  if (!isRecord(raw)) return undefined
   const obj = raw as Record<string, unknown>
   if (obj.version !== MANIFEST_VERSION) return undefined
-  if (typeof obj.sessionId !== 'string' || !obj.sessionId) return undefined
-  if (typeof obj.cwd !== 'string') return undefined
-  if (typeof obj.createdAt !== 'number' || !Number.isFinite(obj.createdAt)) return undefined
-  if (typeof obj.updatedAt !== 'number' || !Number.isFinite(obj.updatedAt)) return undefined
-  if (!obj.files || typeof obj.files !== 'object' || Array.isArray(obj.files)) return undefined
+  if (!isStr(obj.sessionId) || !obj.sessionId) return undefined
+  if (!isStr(obj.cwd)) return undefined
+  if (!isNum(obj.createdAt) || !Number.isFinite(obj.createdAt)) return undefined
+  if (!isNum(obj.updatedAt) || !Number.isFinite(obj.updatedAt)) return undefined
+  if (!isRecord(obj.files)) return undefined
 
   const files: Record<string, TrackedFileEntry> = {}
   for (const [key, value] of Object.entries(obj.files as Record<string, unknown>)) {
@@ -761,21 +762,21 @@ function parseManifest(raw: unknown): SessionManifest | undefined {
     cwd: obj.cwd,
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,
-    ...(typeof obj.headAtStart === 'string' && obj.headAtStart ? { headAtStart: obj.headAtStart } : {}),
-    ...(typeof obj.lastTurnId === 'string' && obj.lastTurnId ? { lastTurnId: obj.lastTurnId } : {}),
+    ...(isStr(obj.headAtStart) && obj.headAtStart ? { headAtStart: obj.headAtStart } : {}),
+    ...(isStr(obj.lastTurnId) && obj.lastTurnId ? { lastTurnId: obj.lastTurnId } : {}),
     files,
   }
 }
 
 function parseTrackedFileEntry(raw: unknown): TrackedFileEntry | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  if (!isRecord(raw)) return undefined
   const obj = raw as Record<string, unknown>
-  if (typeof obj.path !== 'string' || !obj.path) return undefined
+  if (!isStr(obj.path) || !obj.path) return undefined
   const kind = obj.baselineKind
   if (kind !== 'file' && kind !== 'missing' && kind !== 'skipped') return undefined
-  if (typeof obj.firstTouchedAt !== 'number' || typeof obj.lastTouchedAt !== 'number') return undefined
+  if (!isNum(obj.firstTouchedAt) || !isNum(obj.lastTouchedAt)) return undefined
 
-  const sources = Array.isArray(obj.sources)
+  const sources = isArr(obj.sources)
     ? obj.sources.filter((s): s is ChangeSource => s === 'edit' || s === 'write' || s === 'acp')
     : []
   const skipReason = obj.skipReason === 'binary' || obj.skipReason === 'too-large' || obj.skipReason === 'unreadable'
@@ -786,44 +787,44 @@ function parseTrackedFileEntry(raw: unknown): TrackedFileEntry | undefined {
     path: obj.path,
     baselineKind: kind,
     ...(skipReason ? { skipReason } : {}),
-    ...(typeof obj.blobName === 'string' && obj.blobName ? { blobName: obj.blobName } : {}),
-    baselineBytes: typeof obj.baselineBytes === 'number' && obj.baselineBytes >= 0 ? obj.baselineBytes : 0,
+    ...(isStr(obj.blobName) && obj.blobName ? { blobName: obj.blobName } : {}),
+    baselineBytes: isNum(obj.baselineBytes) && obj.baselineBytes >= 0 ? obj.baselineBytes : 0,
     firstTouchedAt: obj.firstTouchedAt,
     lastTouchedAt: obj.lastTouchedAt,
-    touchCount: typeof obj.touchCount === 'number' && obj.touchCount > 0 ? obj.touchCount : 1,
+    touchCount: isNum(obj.touchCount) && obj.touchCount > 0 ? obj.touchCount : 1,
     sources,
   }
 }
 
 function parseTurnArchive(raw: unknown): TurnArchivePayload | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  if (!isRecord(raw)) return undefined
   const obj = raw as Record<string, unknown>
   if (obj.version !== TURN_ARCHIVE_VERSION) return undefined
-  if (typeof obj.sessionId !== 'string' || !obj.sessionId) return undefined
-  if (typeof obj.turnId !== 'string' || !obj.turnId) return undefined
-  if (typeof obj.cwd !== 'string') return undefined
-  if (typeof obj.createdAt !== 'number' || !Number.isFinite(obj.createdAt)) return undefined
-  if (!obj.files || typeof obj.files !== 'object' || Array.isArray(obj.files)) return undefined
+  if (!isStr(obj.sessionId) || !obj.sessionId) return undefined
+  if (!isStr(obj.turnId) || !obj.turnId) return undefined
+  if (!isStr(obj.cwd)) return undefined
+  if (!isNum(obj.createdAt) || !Number.isFinite(obj.createdAt)) return undefined
+  if (!isRecord(obj.files)) return undefined
 
   const files: Record<string, TurnFileDiffRecord> = {}
   for (const [key, value] of Object.entries(obj.files as Record<string, unknown>)) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+    if (!isRecord(value)) continue
     const rec = value as Record<string, unknown>
-    if (typeof rec.path !== 'string' || typeof rec.displayPath !== 'string') continue
+    if (!isStr(rec.path) || !isStr(rec.displayPath)) continue
     const status = rec.status
     if (status !== 'added' && status !== 'modified' && status !== 'deleted' && status !== 'renamed') continue
     files[key] = {
       path: rec.path,
       displayPath: rec.displayPath,
       status,
-      added: typeof rec.added === 'number' && Number.isFinite(rec.added) ? rec.added : 0,
-      removed: typeof rec.removed === 'number' && Number.isFinite(rec.removed) ? rec.removed : 0,
-      sources: Array.isArray(rec.sources)
+      added: isNum(rec.added) && Number.isFinite(rec.added) ? rec.added : 0,
+      removed: isNum(rec.removed) && Number.isFinite(rec.removed) ? rec.removed : 0,
+      sources: isArr(rec.sources)
         ? rec.sources.filter((s): s is ChangeSource => s === 'edit' || s === 'write' || s === 'acp')
         : [],
-      touchCount: typeof rec.touchCount === 'number' && rec.touchCount > 0 ? rec.touchCount : 1,
-      ...(typeof rec.diffText === 'string' ? { diffText: rec.diffText } : {}),
-      ...(typeof rec.note === 'string' ? { note: rec.note } : {}),
+      touchCount: isNum(rec.touchCount) && rec.touchCount > 0 ? rec.touchCount : 1,
+      ...(isStr(rec.diffText) ? { diffText: rec.diffText } : {}),
+      ...(isStr(rec.note) ? { note: rec.note } : {}),
     }
   }
 

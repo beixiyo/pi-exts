@@ -1,3 +1,5 @@
+import { isObj } from './is'
+
 /**
  * LRU（最近最少使用）缓存，继承自原生 `Map`（参照 @jl-org/tool 6.3.0 实现）
  *
@@ -43,7 +45,7 @@ export class LRUCache<K, V> extends Map<K, V> {
   ) {
     super()
 
-    const options: LRUCacheOptions<K, V> = typeof maxSizeOrOptions === 'object' && maxSizeOrOptions !== null
+    const options: LRUCacheOptions<K, V> = isObj(maxSizeOrOptions)
       ? maxSizeOrOptions
       : {
         ...extraOptions,

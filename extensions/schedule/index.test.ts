@@ -10,6 +10,7 @@ import { registerScheduleExtension } from './index'
 import { createSchedulePanelComponent } from './panel'
 import { NL_FALLBACK_MESSAGE_TYPE, TRIGGER_MESSAGE_TYPE } from './renderer'
 import { SESSION_CHANGE_TYPE, SESSION_ENTRY_TYPE } from './store'
+import { isArr } from '../../lib/is'
 
 const BASE_NOW = new Date(2026, 11, 18, 9, 0, 0, 0).getTime()
 
@@ -223,7 +224,7 @@ describe('schedule 扩展集成：工具、命令、策略 A 兜底与生命周�
 
     // 5. /schedule widget on 渲染下方紧凑任务条，session_shutdown 清空状态栏与 widget
     await cmd.handler('widget on', env.ctx)
-    expect(Array.isArray(env.widgets.at(-1)?.content)).toBe(true)
+    expect(isArr(env.widgets.at(-1)?.content)).toBe(true)
 
     env.emit('session_shutdown', { type: 'session_shutdown', reason: 'quit' })
     expect(env.statuses.at(-1)).toEqual({ key: 'schedule', text: undefined })
@@ -725,5 +726,28 @@ describe('panel 交互管理面板与零记忆新建向导', () => {
     env.setNow(BASE_NOW + 40_000)
     expect(engine.tick()).toBe(true)
     expect(env.sentMessages).toHaveLength(1)
+  })
+
+  it('RPC 模式下仍正常调度，但不再推送无用的 status/widget UI', async () => {
+    const env = createMockPi()
+    env.setMode('rpc')
+    const { engine } = registerScheduleExtension(env.pi, DEFAULTS, {
+      now: env.getNow,
+      enableTimer: false,
+    })
+
+    await env.emit('session_start', { type: 'session_start', reason: 'startup' })
+    const cmd = env.commands.get('schedule')!
+    await cmd.handler('+15s ping', env.ctx)
+    expect(env.statuses).toHaveLength(0)
+    expect(env.widgets).toHaveLength(0)
+
+    env.setNow(BASE_NOW + 15_000)
+    expect(engine.tick()).toBe(true)
+    expect(env.sentMessages).toHaveLength(1)
+
+    await env.emit('session_shutdown')
+    expect(env.statuses).toHaveLength(0)
+    expect(env.widgets).toHaveLength(0)
   })
 })

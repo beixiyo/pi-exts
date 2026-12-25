@@ -21,6 +21,7 @@
  */
 import { createDebug } from '../../lib/debug'
 import { readExtensionConfig } from '../../lib/settings'
+import { isArr, isNum, isRecord, isStr } from '../../lib/is'
 
 export const debug = createDebug('STATUSLINE_DEBUG', '/tmp/statusline-debug.log')
 
@@ -131,9 +132,9 @@ function parseSegment(
   allowAuto: boolean,
   where: string,
 ): { type: string; color: SegmentColor } | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  if (!isRecord(raw)) return undefined
   const { type, color } = raw as { type?: unknown; color?: unknown }
-  if (typeof type !== 'string' || !types.has(type)) {
+  if (!isStr(type) || !types.has(type)) {
     debug(`drop ${where} segment: unknown type ${JSON.stringify(type)}`)
     return undefined
   }
@@ -145,7 +146,7 @@ function parseSegment(
     }
     return { type, color: 'auto' }
   }
-  if (typeof color !== 'string' || !color.trim()) {
+  if (!isStr(color) || !color.trim()) {
     debug(`drop ${where} segment ${type}: invalid color`)
     return undefined
   }
@@ -158,7 +159,7 @@ function parseSegment(
  */
 export function loadConfig(raw: Record<string, unknown> | undefined = readExtensionConfig('statusline')): StatuslineConfig {
   const parseList = (raw: unknown, types: ReadonlySet<string>, allowAuto: boolean, where: string) =>
-    Array.isArray(raw)
+    isArr(raw)
       ? raw
         .map((entry) => parseSegment(entry, types, allowAuto, where))
         .filter((entry): entry is { type: string; color: SegmentColor } => entry !== undefined)
@@ -167,11 +168,11 @@ export function loadConfig(raw: Record<string, unknown> | undefined = readExtens
   const left = parseList(raw?.left, LEFT_TYPES, false, 'left') as LeftSegment[]
   const right = parseList(raw?.right, RIGHT_TYPES, true, 'right') as RightSegment[]
 
-  const levels = raw?.autoLevels && typeof raw.autoLevels === 'object' && !Array.isArray(raw.autoLevels)
+  const levels = isRecord(raw?.autoLevels)
     ? raw.autoLevels as Record<string, unknown>
     : {}
   const THEME_COLOR_NAMES = new Set(['text', 'muted', 'dim', 'success', 'warning', 'error', 'accent'])
-  const isColorValue = (value: unknown): value is string => typeof value === 'string' && (HEX_RE.test(value) || THEME_COLOR_NAMES.has(value))
+  const isColorValue = (value: unknown): value is string => isStr(value) && (HEX_RE.test(value) || THEME_COLOR_NAMES.has(value))
   /** 单个警报色（warn/danger）：非法值回退默认 */
   const colorOf = (key: string, fallback: string): string => {
     const value = levels[key]
@@ -179,57 +180,57 @@ export function loadConfig(raw: Record<string, unknown> | undefined = readExtens
   }
   /** normal 档色板：接受单色或色板数组，逐项过滤非法色，空则回退默认色板 */
   const paletteOf = (raw: unknown, fallback: readonly string[]): readonly string[] => {
-    const candidates = Array.isArray(raw) ? raw : [raw]
+    const candidates = isArr(raw) ? raw : [raw]
     const picked = candidates.filter(isColorValue)
     return picked.length > 0 ? picked : fallback
   }
   const thresholdOf = (key: string, fallback: number): number => {
     const value = levels[key]
-    return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 100 ? value : fallback
+    return isNum(value) && Number.isFinite(value) && value > 0 && value <= 100 ? value : fallback
   }
 
-  const sep = raw?.separator && typeof raw.separator === 'object' && !Array.isArray(raw.separator)
+  const sep = isRecord(raw?.separator)
     ? raw.separator as Record<string, unknown>
     : {}
-  const sepColor = typeof sep.color === 'string' && (HEX_RE.test(sep.color) || sep.color.trim()) ? sep.color.trim() : DEFAULTS.separator.color
+  const sepColor = isStr(sep.color) && (HEX_RE.test(sep.color) || sep.color.trim()) ? sep.color.trim() : DEFAULTS.separator.color
 
-  const badge = raw?.badge && typeof raw.badge === 'object' && !Array.isArray(raw.badge)
+  const badge = isRecord(raw?.badge)
     ? raw.badge as Record<string, unknown>
     : {}
 
-  const statusRowRaw = raw?.statusRow && typeof raw.statusRow === 'object' && !Array.isArray(raw.statusRow)
+  const statusRowRaw = isRecord(raw?.statusRow)
     ? raw.statusRow as Record<string, unknown>
     : {}
-  const statusRowColorRaw = typeof statusRowRaw.color === 'string' ? statusRowRaw.color.trim() : ''
+  const statusRowColorRaw = isStr(statusRowRaw.color) ? statusRowRaw.color.trim() : ''
   const statusRowColorValid = HEX_RE.test(statusRowColorRaw) || THEME_COLOR_NAMES.has(statusRowColorRaw)
   const statusRowColor = statusRowColorRaw === 'auto'
     ? (debug(`statusRow.color 'auto' → 'muted' (无用量语义)`), 'muted')
     : statusRowColorRaw && statusRowColorValid
       ? statusRowColorRaw
       : (statusRowColorRaw && debug(`statusRow.color ${JSON.stringify(statusRowColorRaw)} invalid → '${DEFAULTS.statusRow.color}'`), DEFAULTS.statusRow.color)
-  const badgeBg = typeof badge.bg === 'string' && HEX_RE.test(badge.bg) ? badge.bg as HexColor : DEFAULTS.badge.bg
-  const badgeFg = typeof badge.fg === 'string' && HEX_RE.test(badge.fg) ? badge.fg as HexColor : DEFAULTS.badge.fg
-  const badgeWidth = typeof badge.maxWidth === 'number' && Number.isInteger(badge.maxWidth) && badge.maxWidth >= 4 ? badge.maxWidth : DEFAULTS.badge.maxWidth
+  const badgeBg = isStr(badge.bg) && HEX_RE.test(badge.bg) ? badge.bg as HexColor : DEFAULTS.badge.bg
+  const badgeFg = isStr(badge.fg) && HEX_RE.test(badge.fg) ? badge.fg as HexColor : DEFAULTS.badge.fg
+  const badgeWidth = isNum(badge.maxWidth) && Number.isInteger(badge.maxWidth) && badge.maxWidth >= 4 ? badge.maxWidth : DEFAULTS.badge.maxWidth
 
-  const refresh = typeof raw?.quotaRefreshMs === 'number' && Number.isFinite(raw.quotaRefreshMs) && raw.quotaRefreshMs >= 1000
+  const refresh = isNum(raw?.quotaRefreshMs) && Number.isFinite(raw.quotaRefreshMs) && raw.quotaRefreshMs >= 1000
     ? raw.quotaRefreshMs
     : DEFAULTS.quotaRefreshMs
 
   const styleRaw = raw?.contextStyle
-  const contextStyle = typeof styleRaw === 'string' && (CONTEXT_STYLES as Set<string>).has(styleRaw)
+  const contextStyle = isStr(styleRaw) && (CONTEXT_STYLES as Set<string>).has(styleRaw)
     ? styleRaw as ContextStyle
     : DEFAULTS.contextStyle
-  if (typeof styleRaw === 'string' && styleRaw !== contextStyle) {
+  if (isStr(styleRaw) && styleRaw !== contextStyle) {
     debug(`invalid contextStyle ${JSON.stringify(styleRaw)} → ${DEFAULTS.contextStyle}`)
   }
 
   /** 文案覆盖：逐项接受非空字符串，其余回退默认英文 */
-  const labelsRaw = raw?.labels && typeof raw.labels === 'object' && !Array.isArray(raw.labels)
+  const labelsRaw = isRecord(raw?.labels)
     ? raw.labels as Record<string, unknown>
     : {}
   const labelOf = (key: keyof StatuslineLabels): string => {
     const value = labelsRaw[key]
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (isStr(value) && value.trim()) return value.trim()
     if (value !== undefined) debug(`labels.${key} invalid → default`)
     return DEFAULTS.labels[key]
   }
@@ -253,16 +254,16 @@ export function loadConfig(raw: Record<string, unknown> | undefined = readExtens
       danger: colorOf('danger', DEFAULTS.autoLevels.danger),
     },
     separator: {
-      left: typeof sep.left === 'string' && sep.left ? sep.left : DEFAULTS.separator.left,
-      right: typeof sep.right === 'string' && sep.right ? sep.right : DEFAULTS.separator.right,
+      left: isStr(sep.left) && sep.left ? sep.left : DEFAULTS.separator.left,
+      right: isStr(sep.right) && sep.right ? sep.right : DEFAULTS.separator.right,
       color: sepColor,
     },
     statusRow: {
       enabled: statusRowRaw.enabled !== false,
       color: statusRowColor,
     },
-    hiddenStatusKeys: Array.isArray(raw?.hiddenStatusKeys)
-      ? raw.hiddenStatusKeys.filter((k): k is string => typeof k === 'string')
+    hiddenStatusKeys: isArr(raw?.hiddenStatusKeys)
+      ? raw.hiddenStatusKeys.filter((k): k is string => isStr(k))
       : DEFAULTS.hiddenStatusKeys,
     quotaRefreshMs: refresh,
     badge: {

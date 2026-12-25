@@ -2,6 +2,7 @@
  * md-code-bg 配置读取与归一化（非法色回退默认）
  */
 import { readExtensionConfig } from '../../lib/settings'
+import { isStr } from '../../lib/is'
 
 export interface MdCodeBgConfig {
   enabled: boolean
@@ -22,8 +23,8 @@ function rgb(hex: string, bg: boolean): string | undefined {
 
 export function loadConfig(): MdCodeBgConfig {
   const cfg = readExtensionConfig('mdCodeBg')
-  const fg = typeof cfg?.fg === 'string' ? rgb(cfg.fg, false) : undefined
-  const bg = typeof cfg?.bg === 'string' ? rgb(cfg.bg, true) : undefined
+  const fg = isStr(cfg?.fg) ? rgb(cfg.fg, false) : undefined
+  const bg = isStr(cfg?.bg) ? rgb(cfg.bg, true) : undefined
   return {
     enabled: cfg?.enabled !== false,
     fg: fg ?? '\x1b[38;2;66;179;194m',

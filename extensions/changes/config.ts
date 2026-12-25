@@ -29,6 +29,7 @@
  */
 import { readExtensionConfig, type SettingsReadOptions } from '../../lib/settings'
 import { type DiffLayoutMode, loadConfig as loadDiffHighlightConfig } from '../diff-highlight/config'
+import { isBool, isNum, isStr } from '../../lib/is'
 
 const MIN_TOTAL_BYTES = 1024 * 1024
 const MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
@@ -85,7 +86,7 @@ export function loadConfig(raw?: Record<string, unknown>, options?: SettingsRead
     ttlDays: parseIntRange(cfg.ttlDays, 1, 365, DEFAULTS.ttlDays),
     maxFileBytes: parseIntRange(cfg.maxFileBytes, MIN_FILE_BYTES, MAX_FILE_BYTES, DEFAULTS.maxFileBytes),
     contextLines: parseIntRange(cfg.contextLines, 0, 20, DEFAULTS.contextLines),
-    showIcons: typeof cfg.showIcons === 'boolean' ? cfg.showIcons : defaultShowIcons,
+    showIcons: isBool(cfg.showIcons) ? cfg.showIcons : defaultShowIcons,
     gitView,
     defaultMode: !gitView && parsedMode === 'git' ? 'turn' : parsedMode,
   }
@@ -100,14 +101,14 @@ function parseDiffLayout(value: unknown): DiffLayoutMode | undefined {
 }
 
 function parseIntRange(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+  return isNum(value) && Number.isInteger(value) && value >= min && value <= max
     ? value
     : fallback
 }
 
 function parseCommandName(value: unknown, fallback: string | false): string | false {
   if (value === false) return false
-  if (typeof value !== 'string') return fallback
+  if (!isStr(value)) return fallback
   const trimmed = value.trim().replace(/^\/+/, '')
   return trimmed && !/\s/.test(trimmed) ? trimmed : fallback
 }

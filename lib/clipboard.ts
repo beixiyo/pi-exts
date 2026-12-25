@@ -19,10 +19,37 @@ import { rename, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/** 复制文本到用户手边终端的剪贴板（tmux 经 OSC 52 转发，否则本机原生） */
-export function copyText(text: string): Promise<void> {
+/**
+ * 判断当前环境是否会触发远程 / OSC 52 剪贴板写入（与 Pi 内置 copyToClipboard 条件对齐）
+ *
+ * 非 TTY 场景（RPC / JSON / print）中 `stdout` 是协议或输出管道，写入 OSC 52 会污染流且无法到达终端
+ */
+export function needsRemoteClipboard(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (env.SSH_CONNECTION || env.SSH_CLIENT || env.MOSH_CONNECTION || env.PI_CLIPBOARD_OSC52 === '1') return true
+  if (platform === 'linux') {
+    if (env.WT_SESSION && (env.WSL_DISTRO_NAME || env.WSL_INTEROP || env.WSLENV)) return true
+    if (!env.DISPLAY && !env.WAYLAND_DISPLAY && !env.TERMUX_VERSION) return true
+  }
+  return false
+}
+
+/**
+ * 复制文本到用户手边终端的剪贴板（tmux 经 OSC 52 转发，否则本机原生）
+ *
+ * `allowRemote` 默认跟随 `process.stdout.isTTY`：TUI 下允许 tmux / OSC 52 远程复制，
+ * RPC / JSON / print 等非 TTY 模式下禁用远程复制以防 OSC 52 污染 `stdout`（本机原生剪贴板仍可用）
+ */
+export function copyText(text: string, options: CopyTextOptions = {}): Promise<void> {
+  const allowRemote = options.allowRemote ?? Boolean(process.stdout.isTTY)
+  if (!allowRemote && needsRemoteClipboard()) {
+    return Promise.reject(new Error('Clipboard unavailable: remote copy requires a TTY'))
+  }
+
   return new Promise((resolve, reject) => {
-    if (!process.env.TMUX) {
+    if (!allowRemote || !process.env.TMUX) {
       void copyToClipboard(text).then(resolve, reject)
       return
     }
@@ -98,4 +125,12 @@ export async function saveClipboardImageToTemp(): Promise<string | null> {
     await unlink(staging).catch(() => {}) // 已 rename 时不存在，忽略即可
     return null
   }
+}
+
+export interface CopyTextOptions {
+  /**
+   * 是否允许走 tmux / OSC 52 远程剪贴板通道
+   * @default Boolean(process.stdout.isTTY)
+   */
+  allowRemote?: boolean
 }

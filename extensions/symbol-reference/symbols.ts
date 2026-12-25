@@ -1,10 +1,7 @@
 import type { AutocompleteItem } from '@earendil-works/pi-tui'
 import { isAbsolute, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { isArr, isNum, isRecord, isStr } from '../../lib/is'
 
 /** 单次替换，避免把用户查询或符号名中的花括号再次解释为模板 */
 export function expandTemplate(template: string, values: Record<string, string>): string {
@@ -17,31 +14,31 @@ export function parseSymbols(stdout: string): SymbolReference[] {
   const symbols: SymbolReference[] = []
 
   const append = (entry: unknown, groupedPath?: string) => {
-    if (!record(entry)) return
+    if (!isRecord(entry)) return
     const path = groupedPath ?? entry.path
-    const range = typeof entry.range === 'string' ? entry.range.match(/^(\d+):(\d+)-\d+:\d+$/) : null
+    const range = isStr(entry.range) ? entry.range.match(/^(\d+):(\d+)-\d+:\d+$/) : null
     const line = entry.line ?? (range ? Number(range[1]) : undefined)
     const character = entry.character ?? (range ? Number(range[2]) : 1)
 
     if (
-      typeof entry.name !== 'string' || !entry.name.trim() || typeof path !== 'string' || !path.trim()
-      || typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1
-      || typeof character !== 'number' || !Number.isSafeInteger(character) || character < 1
+      !isStr(entry.name) || !entry.name.trim() || !isStr(path) || !path.trim()
+      || !isNum(line) || !Number.isSafeInteger(line) || line < 1
+      || !isNum(character) || !Number.isSafeInteger(character) || character < 1
     ) return
     symbols.push({
       name: entry.name,
       path: path.startsWith('file:') ? fileURLToPath(path) : path,
       line,
       character,
-      kind: typeof entry.kind === 'string' ? entry.kind : '',
-      container: typeof entry.container === 'string' ? entry.container : '',
-      detail: typeof entry.detail === 'string' ? entry.detail : '',
+      kind: isStr(entry.kind) ? entry.kind : '',
+      container: isStr(entry.container) ? entry.container : '',
+      detail: isStr(entry.detail) ? entry.detail : '',
     })
   }
-  if (Array.isArray(data)) data.forEach((entry) => append(entry))
-  else if (record(data) && record(data.symbols)) {
+  if (isArr(data)) data.forEach((entry) => append(entry))
+  else if (isRecord(data) && isRecord(data.symbols)) {
     for (const [path, entries] of Object.entries(data.symbols)) {
-      if (Array.isArray(entries)) entries.forEach((entry) => append(entry, path))
+      if (isArr(entries)) entries.forEach((entry) => append(entry, path))
     }
   }
   else throw new Error('Expected a symbol array or an object with grouped symbols')

@@ -28,6 +28,10 @@ const prev = '\x1b[1;3D'
 const next = '\x1b[1;3C'
 const ctrlG = '\x07'
 
+const opts = (...labels: string[]) => labels.map((label) => ({ label }))
+const custom = (text: string) => ({ selected: [], custom: text })
+const picked = (...selected: number[]) => ({ selected })
+
 function host() {
   return {
     terminal: { rows: 40 },
@@ -112,24 +116,24 @@ beforeEach(() => {
 
 describe('single question', () => {
   it('只选预设项的多选框不显示也不接收自定义答案', () => {
-    const { dialog, done } = single({ question: 'Choose', options: ['Blue'], multiple: true, allowCustomAnswer: false })
+    const { dialog, done } = single({ question: 'Choose', options: opts('Blue'), multiple: true, allowCustomAnswer: false })
     expect(dialog.render(80).join('\n')).not.toContain('Custom answer')
     dialog.handleInput('unlisted')
     dialog.handleInput('\r')
     expect(done).not.toHaveBeenCalled()
     dialog.handleInput('\t')
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledExactlyOnceWith(['Blue'])
+    expect(done).toHaveBeenCalledExactlyOnceWith(picked(0))
   })
 
   it('does not treat an unchecked multi-select Enter as cancellation', () => {
-    const { dialog, done, cancel } = single({ question: 'Pick', options: ['One', 'Two'], multiple: true })
+    const { dialog, done, cancel } = single({ question: 'Pick', options: opts('One', 'Two'), multiple: true })
     dialog.handleInput('\r')
     expect(done).not.toHaveBeenCalled()
     expect(cancel).not.toHaveBeenCalled()
     dialog.handleInput('\t')
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(['One'])
+    expect(done).toHaveBeenCalledWith(picked(0))
   })
 
   it('wraps long CJK/emoji text across widths without losing content or IME focus', () => {
@@ -144,7 +148,7 @@ describe('single question', () => {
       expect(lines.every((line) => visibleWidth(line) <= width)).toBe(true)
     }
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(text)
+    expect(done).toHaveBeenCalledWith(custom(text))
   })
 
   it('preserves multiline editing, arrow cursor movement, and raw free input', () => {
@@ -156,14 +160,14 @@ describe('single question', () => {
     dialog.handleInput('X')
     expect(done).not.toHaveBeenCalled()
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('abc\ndXe')
+    expect(done).toHaveBeenCalledWith(custom('abc\ndXe'))
     const empty = single({ question: 'Optional note' })
     empty.dialog.handleInput('\r')
-    expect(empty.done).toHaveBeenCalledWith('')
+    expect(empty.done).toHaveBeenCalledWith(custom(''))
   })
 
   it.each(['none', 'option', 'custom'])('keeps None exclusive when followed by %s', (action) => {
-    const { dialog, done } = single({ question: 'Pick', options: ['One', 'Two'], multiple: true })
+    const { dialog, done } = single({ question: 'Pick', options: opts('One', 'Two'), multiple: true })
     dialog.handleInput('\t') // One
     dialog.handleInput(down)
     dialog.handleInput(down)
@@ -174,7 +178,7 @@ describe('single question', () => {
     }
     if (action === 'custom') dialog.handleInput('Other') // custom clears None
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(action === 'none' ? [] : action === 'option' ? ['Two'] : ['Other'])
+    expect(done).toHaveBeenCalledWith(action === 'none' ? picked() : action === 'option' ? picked(1) : custom('Other'))
   })
 
   it('expands large bracketed pastes on submission instead of returning a paste marker', () => {
@@ -182,7 +186,7 @@ describe('single question', () => {
     const text = 'long pasted answer\n'.repeat(30).trim()
     dialog.handleInput(`\x1b[200~${text}\x1b[201~`)
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(text)
+    expect(done).toHaveBeenCalledWith(custom(text))
   })
 })
 
@@ -203,13 +207,13 @@ describe('question navigation and lifecycle', () => {
     dialog.handleInput('\r')
     expect(done.mock.calls[0]![0]).toMatchObject({
       status: 'completed',
-      answers: [{ index: 0, answer: 'firsXt' }, { index: 1, answer: 'second' }],
+      answers: [{ index: 0, answer: custom('firsXt') }, { index: 1, answer: custom('second') }],
     })
   })
 
   it('preserves checkbox state and custom drafts across Alt navigation', () => {
     const { dialog, done } = questionnaire([
-      { question: 'Pick', options: ['One', 'Two'], multiple: true },
+      { question: 'Pick', options: opts('One', 'Two'), multiple: true },
       { question: 'End' },
     ])
     dialog.handleInput('\t')
@@ -220,7 +224,7 @@ describe('question navigation and lifecycle', () => {
     dialog.handleInput('\t')
     dialog.handleInput('\r')
     dialog.handleInput('\r')
-    expect(done.mock.calls[0]![0].answers[0]!.answer).toEqual(['One', 'Two', 'Other'])
+    expect(done.mock.calls[0]![0].answers[0]!.answer).toEqual({ selected: [0, 1], custom: 'Other' })
   })
 
   it('does not submit unanswered questions skipped with Alt+Right', () => {
@@ -234,7 +238,7 @@ describe('question navigation and lifecycle', () => {
     dialog.handleInput('first')
     dialog.handleInput('\r')
     dialog.handleInput('\r')
-    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual(['first', 'last'])
+    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual([custom('first'), custom('last')])
   })
 
   it('cancels with only still-confirmed answers and their original question indexes', () => {
@@ -246,7 +250,7 @@ describe('question navigation and lifecycle', () => {
     expect(done.mock.calls[0]![0]).toEqual({
       status: 'cancelled',
       currentIndex: 2,
-      answers: [{ index: 1, question: 'Second', answer: 'second' }],
+      answers: [{ index: 1, question: 'Second', answer: custom('second') }],
     })
   })
 
@@ -276,7 +280,7 @@ describe('question navigation and lifecycle', () => {
     dialog.handleInput('\r')
     dialog.handleInput('second')
     dialog.handleInput('\r')
-    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual(['first', 'second'])
+    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual([custom('first'), custom('second')])
   })
 
   it('still supports clipboard text fallback and image paths in the active editor', async () => {
@@ -289,7 +293,7 @@ describe('question navigation and lifecycle', () => {
     dialog.handleInput('\x16')
     await vi.waitFor(() => expect(dialog.render(80).join('\n')).toContain('/tmp/image.png'))
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('clipboard\ntext/tmp/image.png')
+    expect(done).toHaveBeenCalledWith(custom('clipboard\ntext/tmp/image.png'))
   })
 })
 
@@ -318,15 +322,78 @@ describe('tool integration', () => {
       ctx,
     )
     expect(capturedOptions).toEqual({ blocked: { kind: 'question', message: 'Pick' } })
-    expect(result.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Pick\nmore detail\nA1: (none selected)' }])
+    expect(result.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Pick\nmore detail\nA1: none of the above' }])
   })
 
-  it('refuses RPC even when hasUI is true', async () => {
+  it('falls back to select/input dialogs in RPC and keeps chosen options apart from custom text', async () => {
     const custom = vi.fn()
-    const ctx = { hasUI: true, mode: 'rpc', ui: { custom } } as unknown as ExtensionToolContext
+    const replies = ['[ ] Red — warm', '[ ] Blue', 'Other (type your own answer)', 'M']
+    const select = vi.fn(async (_title: string, labels: string[]) => {
+      const reply = replies.shift()!
+      return labels.find((label) => label.startsWith(reply)) ?? reply
+    })
+    const input = vi.fn(async () => '  purple | teal  ')
+    const ctx = { hasUI: true, mode: 'rpc', ui: { custom, select, input } } as unknown as ExtensionToolContext
+    const result = await askUserTool.execute(
+      'test',
+      {
+        questions: [
+          { question: 'Colors?', options: [{ label: 'Red', description: 'warm' }, 'Blue'], multiple: true },
+          { question: 'Size?', options: ['S', 'M'] },
+        ],
+      },
+      undefined,
+      undefined,
+      ctx,
+    )
+    expect(custom).not.toHaveBeenCalled()
+    expect(select.mock.calls[0]).toEqual([
+      '(1/2) Colors?',
+      ['[ ] Red — warm', '[ ] Blue', 'Other (type your own answer)', 'None of the above'],
+      { signal: undefined },
+    ])
+    // 勾选后重新展示勾选状态，并把 None 换成 Done
+    expect(select.mock.calls[2]![1]).toEqual(['[x] Red — warm', '[x] Blue', 'Other (type your own answer)', 'Done'])
+    expect(result.content).toEqual([{
+      type: 'text',
+      text: 'The user answered 2 questions:\n\nQ1: Colors?\nA1: selected ["Red", "Blue"]; custom "purple | teal"\n\nQ2: Size?\nA2: selected ["M"]',
+    }])
+  })
+
+  it('reports confirmed answers when an RPC dialog is dismissed', async () => {
+    const select = vi.fn(async () => undefined)
+    const input = vi.fn(async () => '')
+    const ctx = { hasUI: true, mode: 'rpc', ui: { select, input } } as unknown as ExtensionToolContext
+    const result = await askUserTool.execute(
+      'test',
+      { questions: [{ question: 'Note?' }, { question: 'Pick', options: ['One'] }] },
+      undefined,
+      undefined,
+      ctx,
+    )
+    expect(result).toMatchObject({ isError: true })
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('The user canceled at question 2 of 2. Confirmed answers:\n\nQ1: Note?\nA1: custom ""'),
+    })
+  })
+
+  it('refuses hosts without dialog support', async () => {
+    const ctx = { hasUI: false, mode: 'print', ui: {} } as unknown as ExtensionToolContext
     const result = await askUserTool.execute('test', { questions: [{ question: 'Pick' }] }, undefined, undefined, ctx)
     expect(result).toMatchObject({ isError: true })
-    expect(custom).not.toHaveBeenCalled()
+  })
+
+  it('renders option descriptions and returns duplicate labels by position', () => {
+    const { dialog, done } = single({
+      question: 'Pick',
+      options: [{ label: 'Same', description: 'first trade-off' }, { label: 'Same' }],
+      multiple: true,
+    })
+    expect(dialog.render(80).join('\n')).toContain('first trade-off')
+    dialog.handleInput(down)
+    dialog.handleInput('\t')
+    dialog.handleInput('\r')
+    expect(done).toHaveBeenCalledWith(picked(1))
   })
 
   it('captures stacked session autocomplete providers with merged triggerCharacters once per ui context', async () => {
@@ -397,8 +464,8 @@ describe('tool integration', () => {
     const second = await askUserTool.execute('test-2', { questions: [{ question: 'Again?' }] }, undefined, undefined, ctx)
 
     expect(addAutocompleteProvider).toHaveBeenCalledTimes(1)
-    expect(first.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Skill?\nA1: /skill:vue ' }])
-    expect(second.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Again?\nA1: /skill:vue ' }])
+    expect(first.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Skill?\nA1: custom "/skill:vue "' }])
+    expect(second.content).toEqual([{ type: 'text', text: 'The user answered 1 question:\n\nQ1: Again?\nA1: custom "/skill:vue "' }])
   })
 })
 
@@ -406,7 +473,7 @@ describe('external editor (Ctrl+G)', () => {
   it('suspends TUI, expands large paste into external editor, and writes edited text back', async () => {
     const pasted = 'line\n'.repeat(15).trim()
     vi.mocked(editInExternalEditor).mockResolvedValue({ status: 'complete', content: 'edited in nvim\nline 2' })
-    const { dialog, tui, done } = single({ question: 'Explain', options: ['Quick'] }, { externalEditorCommand: 'nvim', cwd: '/tmp' })
+    const { dialog, tui, done } = single({ question: 'Explain', options: opts('Quick') }, { externalEditorCommand: 'nvim', cwd: '/tmp' })
 
     expect(dialog.render(100).join('\n')).toContain('^g editor')
     dialog.handleInput(`\x1b[200~${pasted}\x1b[201~`)
@@ -417,7 +484,7 @@ describe('external editor (Ctrl+G)', () => {
     expect(editInExternalEditor).toHaveBeenCalledWith({ command: 'nvim', content: pasted, cwd: '/tmp' })
     expect(tui.requestRender).toHaveBeenCalledWith(true)
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('edited in nvim\nline 2')
+    expect(done).toHaveBeenCalledWith(custom('edited in nvim\nline 2'))
   })
 
   it('does not dirty draft or re-expand unchanged paste when external editor returns identical content', async () => {
@@ -432,7 +499,7 @@ describe('external editor (Ctrl+G)', () => {
     expect(onChange).not.toHaveBeenCalled()
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(pasted)
+    expect(done).toHaveBeenCalledWith(custom(pasted))
   })
 
   it('shows warning and keeps draft when external editor fails', async () => {
@@ -444,7 +511,7 @@ describe('external editor (Ctrl+G)', () => {
     await vi.waitFor(() => expect(tui.start).toHaveBeenCalledOnce())
     expect(dialog.render(100).join('\n')).toContain('Failed to launch external editor: nvim')
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('draft')
+    expect(done).toHaveBeenCalledWith(custom('draft'))
   })
 
   it('invalidates in-flight clipboard paste and pending single-item completion when entering external editor', async () => {
@@ -500,11 +567,11 @@ describe('external editor (Ctrl+G)', () => {
     await vi.waitFor(() => expect(tui.start).toHaveBeenCalledOnce())
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('from nvim')
+    expect(done).toHaveBeenCalledWith(custom('from nvim'))
   })
 
   it('ignores Ctrl+G on option-only fields and discards late edits after abort', async () => {
-    const readOnly = single({ question: 'Choose', options: ['Yes', 'No'], allowCustomAnswer: false }, { externalEditorCommand: 'nvim' })
+    const readOnly = single({ question: 'Choose', options: opts('Yes', 'No'), allowCustomAnswer: false }, { externalEditorCommand: 'nvim' })
     expect(readOnly.dialog.render(100).join('\n')).not.toContain('^g editor')
     readOnly.dialog.handleInput(ctrlG)
     expect(editInExternalEditor).not.toHaveBeenCalled()
@@ -528,7 +595,7 @@ describe('external editor (Ctrl+G)', () => {
 describe('autocomplete (@, $, /)', () => {
   it('supports @ file completion with arrow navigation and Enter without switching options or submitting', async () => {
     const { dialog, done } = single(
-      { question: 'Target file', options: ['Option A', 'Option B'] },
+      { question: 'Target file', options: opts('Option A', 'Option B') },
       { autocompleteProvider: createCompletionProvider() },
     )
     dialog.handleInput('@')
@@ -543,12 +610,12 @@ describe('autocomplete (@, $, /)', () => {
     expect(dialog.render(80).join('\n')).toContain('→ Option A')
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('@src/beta.ts')
+    expect(done).toHaveBeenCalledWith(custom('@src/beta.ts'))
   })
 
   it('supports $ auto-trigger and Esc closes autocomplete before canceling the question', async () => {
     const { dialog, cancel, done } = single(
-      { question: 'Skill', options: ['Default'] },
+      { question: 'Skill', options: opts('Default') },
       { autocompleteProvider: createCompletionProvider() },
     )
     dialog.handleInput('$')
@@ -566,12 +633,12 @@ describe('autocomplete (@, $, /)', () => {
     await vi.waitFor(() => expect(dialog.render(80).join('\n')).toContain('skill:react'))
     dialog.handleInput('\t')
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith('/skill:react')
+    expect(done).toHaveBeenCalledWith(custom('/skill:react'))
   })
 
   it('triggers onChange on leading / Enter completion without premature submission', async () => {
     const { dialog, onChange, done } = single(
-      { question: 'Pick', options: ['One'], multiple: true },
+      { question: 'Pick', options: opts('One'), multiple: true },
       { autocompleteProvider: createCompletionProvider() },
     )
     // 行首输入 /v 触发补全，清零计数后仅断言 Enter 应用补全时的兜底 onChange
@@ -585,7 +652,7 @@ describe('autocomplete (@, $, /)', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(['/skill:vue'])
+    expect(done).toHaveBeenCalledWith(custom('/skill:vue'))
   })
 
   it('cancels both open menus and pending async completions on blur even when tui.select.cancel is rebound', async () => {
@@ -649,12 +716,12 @@ describe('autocomplete (@, $, /)', () => {
     dialog.handleInput('\r')
     dialog.handleInput('second')
     dialog.handleInput('\r')
-    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual(['@s', 'second'])
+    expect(done.mock.calls[0]![0].answers.map((item) => item.answer)).toEqual([custom('@s'), custom('second')])
   })
 
   it.each([false, true])('supports mid-sentence / Tab completion (multiple=%s)', async (multiple) => {
     const { dialog, done } = single(
-      { question: 'Pick', options: ['One', 'Two'], multiple },
+      { question: 'Pick', options: opts('One', 'Two'), multiple },
       { autocompleteProvider: createCompletionProvider() },
     )
     if (multiple) dialog.handleInput('\t') // 空输入按 Tab 正常勾选 One
@@ -664,12 +731,12 @@ describe('autocomplete (@, $, /)', () => {
     await vi.waitFor(() => expect(dialog.render(80).join('\n')).toContain('/skill:react '))
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(multiple ? ['One', 'use /skill:react'] : 'use /skill:react')
+    expect(done).toHaveBeenCalledWith(multiple ? { selected: [0], custom: 'use /skill:react' } : custom('use /skill:react'))
   })
 
   it('keeps multi-select Tab toggling for path tokens and falls back when /token has no completions', async () => {
     const { dialog, done } = single(
-      { question: 'Pick', options: ['One', 'Two'], multiple: true },
+      { question: 'Pick', options: opts('One', 'Two'), multiple: true },
       { autocompleteProvider: createCompletionProvider() },
     )
     // 含子斜杠路径不拦截 Tab，直接勾选 One
@@ -687,6 +754,6 @@ describe('autocomplete (@, $, /)', () => {
     expect(dialog.render(80).join('\n')).toContain('[x] Two')
 
     dialog.handleInput('\r')
-    expect(done).toHaveBeenCalledWith(['One', 'Two', 'see /tmp/file /unknown'])
+    expect(done).toHaveBeenCalledWith({ selected: [0, 1], custom: 'see /tmp/file /unknown' })
   })
 })

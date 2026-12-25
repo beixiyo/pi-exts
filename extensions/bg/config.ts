@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { getAgentDir, readExtensionConfig } from '../../lib/settings'
+import { isNum } from '../../lib/is'
 
 const MIB = 1024 * 1024
 /** 超出 Node 定时器的延时上限会被重置成 1 毫秒 */
@@ -23,7 +24,7 @@ export function loadConfig() {
 }
 
 function integer(value: unknown, min: number, max: number, fallback: number) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : fallback
+  return isNum(value) && Number.isInteger(value) && value >= min && value <= max ? value : fallback
 }
 
 export type BgConfig = ReturnType<typeof loadConfig>

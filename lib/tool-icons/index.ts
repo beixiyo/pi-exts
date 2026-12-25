@@ -5,6 +5,7 @@ import rawExtensions from './data/extensions.json'
 import rawFiles from './data/files.json'
 import rawFiletypes from './data/filetypes.json'
 import rawUi from './data/ui.json'
+import { isObj, isStr } from '../is'
 
 const ui = loadDict(rawUi)
 const extensions = loadDict(rawExtensions)
@@ -382,9 +383,9 @@ function extractStatementExecutable(statement: string): string | undefined {
 
 /** 从工具入参取命令；不持久化原始入参 */
 export function toolCommand(args: unknown): string | undefined {
-  if (!args || typeof args !== 'object') return
+  if (!isObj(args)) return
   const command = (args as { command?: unknown }).command
-  return typeof command === 'string' ? command : undefined
+  return isStr(command) ? command : undefined
 }
 
 /** Shell 根据明确识别的可执行名选图标，文件操作优先匹配 vv-icons files.json 再回退扩展名 */
@@ -425,9 +426,9 @@ function paintIconColor(icon: ToolIcon): string | undefined {
 
 /** 原生文件工具入参只读取显式路径 */
 export function toolPath(args: unknown): string | undefined {
-  if (!args || typeof args !== 'object') return
+  if (!isObj(args)) return
   const fields = args as Record<string, unknown>
-  return [fields.path, fields.filePath, fields.file_path].find((value): value is string => typeof value === 'string' && value.length > 0)
+  return [fields.path, fields.filePath, fields.file_path].find((value): value is string => isStr(value) && value.length > 0)
 }
 
 /** 可安全写入工具快照的命令分类，不包含命令或参数 */

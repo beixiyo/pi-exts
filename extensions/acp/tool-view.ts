@@ -14,6 +14,7 @@ import {
   resolveBgAnsi,
 } from '../../lib/fold-bar'
 import { type CommandIconKey, commandIconKey, paintToolIcon, toolCommand, toolIcon } from '../../lib/tool-icons'
+import { isArr, isFn, isStr } from '../../lib/is'
 
 /** 只显示在 Pi 时间线，不作为对话消息发送给模型 */
 export const ACP_TOOLS_ENTRY = 'pi-acp-tools-v1'
@@ -69,7 +70,7 @@ export function createAcpToolView() {
     if (value.title != null || (!card.title && value.name)) card.title = clean(value.title ?? value.name ?? '', 240)
 
     if (card.label === 'sh') {
-      const command = typeof value.rawInput === 'string' ? value.rawInput : toolCommand(value.rawInput)
+      const command = isStr(value.rawInput) ? value.rawInput : toolCommand(value.rawInput)
       const fromTitle = commandIconKey(value.title?.replace(/^\s*(?:\$\s+|run command:\s*)/i, ''))
       if (command !== undefined) card.commandIcon = commandIconKey(command)
       else if (fromTitle) card.commandIcon = fromTitle
@@ -158,7 +159,7 @@ export function renderLiveTools(
 
 /** 与 tool-group 统一的三层折叠视图，不注册工具，也不构造工具消息 */
 export function renderToolSnapshot(data: ToolSnapshot | undefined, expanded: boolean, _cwd: string, theme: Theme, options: ToolRenderOptions = {}) {
-  if (!data || !Array.isArray(data.cards) || !data.cards.length) return
+  if (!data || !isArr(data.cards) || !data.cards.length) return
   const group = new ToolGroup(expanded, theme, options)
   group.setSnapshot(data, options.live ?? false)
   return group
@@ -264,7 +265,7 @@ class ToolGroup extends Container {
       }
 
       for (const record of data.cards.slice(0, MAX_CARDS)) {
-        if (!record || typeof record.title !== 'string' || typeof record.label !== 'string') continue
+        if (!record || !isStr(record.title) || !isStr(record.label)) continue
         let row = this.rows.get(record.id)
         if (!row) {
           row = new AcpMemberRow(record, this.expandDetails, this.showIcons, theme)
@@ -321,7 +322,7 @@ class AcpMemberRow {
       ? 'Waiting'
       : 'Running'
     const merged = [...record.paths, ...record.output]
-      .filter((line) => typeof line === 'string')
+      .filter((line) => isStr(line))
       .map((line) => clean(line, 1500, true))
       .join('\n')
     this.outputLines = merged ? merged.split('\n') : []
@@ -438,7 +439,7 @@ function formatCardBreakdown(cards: readonly ToolCard[], theme: Theme, showIcons
 }
 
 function boldText(theme: Theme, text: string): string {
-  return typeof theme.bold === 'function' ? theme.bold(text) : text
+  return isFn(theme.bold) ? theme.bold(text) : text
 }
 
 function cardLabel(record: ToolCard, showIcons = false): string {

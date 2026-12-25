@@ -14,6 +14,7 @@ import { Box, type Component, Spacer, Text } from '@earendil-works/pi-tui'
 import { type DiffHighlightConfig, loadConfig } from './config'
 import { createFullBleedBoxBgFn, resolveContainerBgAnsi, resolveDiffPalette } from './render'
 import { HighlightedDiff } from './split'
+import { isArr, isFn, isObj, isStr } from '../../lib/is'
 
 const diffComponents = new WeakMap<EditCallBox, HighlightedDiff>()
 
@@ -58,7 +59,7 @@ function diffHighlightRenderer(
       // 兼容缺失 callComponent 或结果 diff 独立输出时的原生 fallback Container（[Spacer, Text]）
       if (!context.isError) {
         const resultDiff = (result.details as EditToolDetails | undefined)?.diff
-        if (typeof resultDiff === 'string' && isNativeFallbackDiffContainer(component)) {
+        if (isStr(resultDiff) && isNativeFallbackDiffContainer(component)) {
           patchFallbackContainer(component, resultDiff, filePath, theme, context.outputPad, config)
         }
       }
@@ -87,7 +88,7 @@ function patchEditBox(
   if (!palette) return false
 
   const failed = isError || Boolean(box.settledError)
-  const canSetBg = typeof box.setBgFn === 'function'
+  const canSetBg = isFn(box.setBgFn)
 
   // 错误态优先：若 preview 曾成功但实际执行失败，确保卡片为 toolErrorBg 而非成功绿底，
   // 且仅在能控制背景函数时才启用 fullBleed，避免全宽组件与 Box 背景不匹配
@@ -125,7 +126,7 @@ function patchEditBox(
     box.children[2] = diffComponent
   }
   // 仅失效 Box 自身行缓存，避免递归清空刚复用的 HighlightedDiff 内部渲染缓存
-  if (typeof box.invalidateCache === 'function') {
+  if (isFn(box.invalidateCache)) {
     box.invalidateCache()
   }
   else {
@@ -155,21 +156,21 @@ function patchFallbackContainer(
 
 function getThemeBgSafe(theme: Theme, token: 'toolSuccessBg' | 'toolErrorBg'): string | null {
   const getBgAnsi = (theme as Partial<Theme>).getBgAnsi
-  return typeof getBgAnsi === 'function' ? getBgAnsi.call(theme, token) : null
+  return isFn(getBgAnsi) ? getBgAnsi.call(theme, token) : null
 }
 
 function readEditBoxDiff(box: EditCallBox): string | undefined {
   const preview = box.preview
-  if (!preview || typeof preview !== 'object') return undefined
+  if (!isObj(preview)) return undefined
   if ('error' in preview) return undefined
-  if ('diff' in preview && typeof preview.diff === 'string') return preview.diff
+  if ('diff' in preview && isStr(preview.diff)) return preview.diff
   return undefined
 }
 
 function findEditBox(component: unknown): EditCallBox | undefined {
   let current = component
   const visited = new Set<unknown>()
-  while (current && typeof current === 'object' && !visited.has(current)) {
+  while (isObj(current) && !visited.has(current)) {
     visited.add(current)
     if (isEditBoxShape(current)) return current
     if ('content' in current) {
@@ -184,15 +185,15 @@ function findEditBox(component: unknown): EditCallBox | undefined {
 function isEditBoxShape(value: object): value is EditCallBox {
   return (
     'children' in value
-    && Array.isArray((value as EditCallBox).children)
+    && isArr((value as EditCallBox).children)
     && 'preview' in value
   )
 }
 
 function isNativeFallbackDiffContainer(component: unknown): component is ChildContainer {
-  if (!component || typeof component !== 'object' || !('children' in component)) return false
+  if (!isObj(component) || !('children' in component)) return false
   const children = (component as ChildContainer).children
-  return Array.isArray(children) && children.length === 2 && children[0] instanceof Spacer && children[1] instanceof Text
+  return isArr(children) && children.length === 2 && children[0] instanceof Spacer && children[1] instanceof Text
 }
 
 function invalidateShellOnly(component: Component): void {
@@ -203,10 +204,10 @@ function invalidateShellOnly(component: Component): void {
 }
 
 function extractFilePath(args: unknown): string | undefined {
-  if (!args || typeof args !== 'object') return undefined
+  if (!isObj(args)) return undefined
   const record = args as Record<string, unknown>
-  if (typeof record.file_path === 'string') return record.file_path
-  if (typeof record.path === 'string') return record.path
+  if (isStr(record.file_path)) return record.file_path
+  if (isStr(record.path)) return record.path
   return undefined
 }
 

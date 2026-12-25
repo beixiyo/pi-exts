@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { asRecord } from './is'
 
 /** 本包所有扩展配置在 settings.json 中的顶级命名空间键 */
 export const SETTINGS_NAMESPACE = '@jl-org/pi-exts'
@@ -15,12 +16,6 @@ export const SETTINGS_NAMESPACE = '@jl-org/pi-exts'
 /** pi agent 目录（尊重 PI_CODING_AGENT_DIR 环境变量） */
 export function getAgentDir(): string {
   return process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.pi', 'agent')
-}
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
 }
 
 function readJson(path: string): Record<string, unknown> {

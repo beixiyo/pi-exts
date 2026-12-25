@@ -23,7 +23,7 @@ export default function(pi: ExtensionAPI) {
   pi.registerCommand('yank', {
     description: 'Copy a reply, code block, or user question from the conversation',
     handler: async (_args, ctx) => {
-      if (!ctx.hasUI) {
+      if (!ctx.hasUI || ctx.mode !== 'tui') {
         ctx.ui.notify('/yank requires TUI mode', 'warning')
         return
       }

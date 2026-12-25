@@ -7,6 +7,7 @@ import { parseSessionEntries } from '@earendil-works/pi-coding-agent'
 import { statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import type { JobChanges, JobStatus, RunRecord, ScheduledJob, ScheduleSpec } from './types'
+import { isArr, isNum, isObj, isStr } from '../../lib/is'
 
 /** 兼容旧快照，新事件单独命名，避免被旧版本当作整份快照 */
 export const SESSION_ENTRY_TYPE = 'schedule-state'
@@ -22,7 +23,7 @@ export async function loadSessionJobs(manager: SessionReader): Promise<Scheduled
 
   const apply = (entry: FileEntry) => {
     if (entry.type !== 'custom' || (entry.customType !== SESSION_ENTRY_TYPE && entry.customType !== SESSION_CHANGE_TYPE)) return
-    if (!entry.data || typeof entry.data !== 'object') return
+    if (!isObj(entry.data)) return
     const change = entry.data as Partial<JobChanges> & { sessionId?: string }
     // 旧记录没有来源标识，不能在派生会话内把它们当作本会话的任务执行
     const belongsToSession = change.sessionId === undefined ? allowLegacy : change.sessionId === sessionId
@@ -32,10 +33,10 @@ export async function loadSessionJobs(manager: SessionReader): Promise<Scheduled
       for (const job of sanitizeSnapshot(entry.data)) jobs.set(job.id, job)
       return
     }
-    if (Array.isArray(change.removedIds)) {
+    if (isArr(change.removedIds)) {
       for (const id of change.removedIds) jobs.delete(id)
     }
-    if (Array.isArray(change.upserts)) {
+    if (isArr(change.upserts)) {
       for (const job of sanitizeSnapshot(change.upserts)) jobs.set(job.id, job)
     }
   }
@@ -71,10 +72,10 @@ export function cloneJob(job: ScheduledJob): ScheduledJob {
 }
 
 function sanitizeSnapshot(raw: unknown): ScheduledJob[] {
-  if (!raw || typeof raw !== 'object') return []
-  const list = Array.isArray((raw as { jobs?: unknown }).jobs)
+  if (!isObj(raw)) return []
+  const list = isArr((raw as { jobs?: unknown }).jobs)
     ? (raw as { jobs: unknown[] }).jobs
-    : Array.isArray(raw)
+    : isArr(raw)
     ? raw
     : []
 
@@ -87,12 +88,12 @@ function sanitizeSnapshot(raw: unknown): ScheduledJob[] {
 }
 
 function sanitizeJob(raw: unknown): ScheduledJob | undefined {
-  if (!raw || typeof raw !== 'object') return undefined
+  if (!isObj(raw)) return undefined
   const obj = raw as Record<string, unknown>
   if (obj.scope !== undefined && obj.scope !== 'session') return undefined
-  if (typeof obj.id !== 'string' || !obj.id) return undefined
-  if (typeof obj.name !== 'string' || !obj.name) return undefined
-  if (typeof obj.prompt !== 'string') return undefined
+  if (!isStr(obj.id) || !obj.id) return undefined
+  if (!isStr(obj.name) || !obj.name) return undefined
+  if (!isStr(obj.prompt)) return undefined
 
   const spec = sanitizeSpec(obj.spec)
   if (!spec) return undefined
@@ -100,11 +101,11 @@ function sanitizeJob(raw: unknown): ScheduledJob | undefined {
   const status = sanitizeStatus(obj.status)
   if (!status) return undefined
 
-  const createdAt = typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : Date.now()
-  const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : createdAt
+  const createdAt = isNum(obj.createdAt) && Number.isFinite(obj.createdAt) ? obj.createdAt : Date.now()
+  const updatedAt = isNum(obj.updatedAt) && Number.isFinite(obj.updatedAt) ? obj.updatedAt : createdAt
   const nextRunAt = obj.nextRunAt === null
     ? null
-    : typeof obj.nextRunAt === 'number' && Number.isFinite(obj.nextRunAt)
+    : isNum(obj.nextRunAt) && Number.isFinite(obj.nextRunAt)
     ? obj.nextRunAt
     : null
 
@@ -113,17 +114,17 @@ function sanitizeJob(raw: unknown): ScheduledJob | undefined {
     name: obj.name,
     spec,
     prompt: obj.prompt,
-    taskFile: typeof obj.taskFile === 'string' && obj.taskFile.trim() ? obj.taskFile.trim() : undefined,
+    taskFile: isStr(obj.taskFile) && obj.taskFile.trim() ? obj.taskFile.trim() : undefined,
     status,
     expandCommands: obj.expandCommands !== false,
     createdAt,
     updatedAt,
     nextRunAt,
-    lastRunAt: typeof obj.lastRunAt === 'number' && Number.isFinite(obj.lastRunAt) ? obj.lastRunAt : undefined,
-    runCount: typeof obj.runCount === 'number' && Number.isInteger(obj.runCount) && obj.runCount >= 0 ? obj.runCount : 0,
-    maxRuns: typeof obj.maxRuns === 'number' && Number.isInteger(obj.maxRuns) && obj.maxRuns > 0 ? obj.maxRuns : undefined,
-    expiresAt: typeof obj.expiresAt === 'number' && Number.isFinite(obj.expiresAt) ? obj.expiresAt : undefined,
-    consecutiveErrors: typeof obj.consecutiveErrors === 'number' && Number.isInteger(obj.consecutiveErrors) && obj.consecutiveErrors >= 0
+    lastRunAt: isNum(obj.lastRunAt) && Number.isFinite(obj.lastRunAt) ? obj.lastRunAt : undefined,
+    runCount: isNum(obj.runCount) && Number.isInteger(obj.runCount) && obj.runCount >= 0 ? obj.runCount : 0,
+    maxRuns: isNum(obj.maxRuns) && Number.isInteger(obj.maxRuns) && obj.maxRuns > 0 ? obj.maxRuns : undefined,
+    expiresAt: isNum(obj.expiresAt) && Number.isFinite(obj.expiresAt) ? obj.expiresAt : undefined,
+    consecutiveErrors: isNum(obj.consecutiveErrors) && Number.isInteger(obj.consecutiveErrors) && obj.consecutiveErrors >= 0
       ? obj.consecutiveErrors
       : 0,
     history: sanitizeHistory(obj.history),
@@ -131,21 +132,21 @@ function sanitizeJob(raw: unknown): ScheduledJob | undefined {
 }
 
 function sanitizeSpec(raw: unknown): ScheduleSpec | undefined {
-  if (!raw || typeof raw !== 'object') return undefined
+  if (!isObj(raw)) return undefined
   const obj = raw as Record<string, unknown>
-  const rawText = typeof obj.raw === 'string' ? obj.raw : ''
+  const rawText = isStr(obj.raw) ? obj.raw : ''
 
-  if (obj.kind === 'interval' && typeof obj.intervalMs === 'number' && Number.isFinite(obj.intervalMs) && obj.intervalMs > 0) {
+  if (obj.kind === 'interval' && isNum(obj.intervalMs) && Number.isFinite(obj.intervalMs) && obj.intervalMs > 0) {
     return { kind: 'interval', intervalMs: obj.intervalMs, raw: rawText }
   }
-  if (obj.kind === 'once' && typeof obj.runAt === 'number' && Number.isFinite(obj.runAt)) {
+  if (obj.kind === 'once' && isNum(obj.runAt) && Number.isFinite(obj.runAt)) {
     return { kind: 'once', runAt: obj.runAt, raw: rawText }
   }
-  if (obj.kind === 'cron' && typeof obj.expression === 'string' && obj.expression.trim()) {
+  if (obj.kind === 'cron' && isStr(obj.expression) && obj.expression.trim()) {
     return {
       kind: 'cron',
       expression: obj.expression.trim(),
-      timezone: typeof obj.timezone === 'string' && obj.timezone.trim() ? obj.timezone.trim() : undefined,
+      timezone: isStr(obj.timezone) && obj.timezone.trim() ? obj.timezone.trim() : undefined,
       raw: rawText,
     }
   }
@@ -159,21 +160,21 @@ function sanitizeStatus(value: unknown): JobStatus | undefined {
 }
 
 function sanitizeHistory(raw: unknown): RunRecord[] {
-  if (!Array.isArray(raw)) return []
+  if (!isArr(raw)) return []
   const records: RunRecord[] = []
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue
+    if (!isObj(item)) continue
     const obj = item as Record<string, unknown>
-    if (typeof obj.triggeredAt !== 'number' || !Number.isFinite(obj.triggeredAt)) continue
+    if (!isNum(obj.triggeredAt) || !Number.isFinite(obj.triggeredAt)) continue
     const outcome = obj.outcome === 'completed' || obj.outcome === 'dispatched' || obj.outcome === 'aborted' || obj.outcome === 'error'
       ? obj.outcome
       : undefined
     if (!outcome) continue
     records.push({
       triggeredAt: obj.triggeredAt,
-      settledAt: typeof obj.settledAt === 'number' && Number.isFinite(obj.settledAt) ? obj.settledAt : undefined,
+      settledAt: isNum(obj.settledAt) && Number.isFinite(obj.settledAt) ? obj.settledAt : undefined,
       outcome,
-      note: typeof obj.note === 'string' ? obj.note : undefined,
+      note: isStr(obj.note) ? obj.note : undefined,
     })
   }
   return records.slice(-MAX_HISTORY_PER_JOB)

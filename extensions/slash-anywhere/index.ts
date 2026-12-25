@@ -17,6 +17,7 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
 import type { AutocompleteItem, AutocompleteProvider } from '@earendil-works/pi-tui'
 import { createDebug } from '../../lib/debug'
 import { escapeRe, loadAutoSources, loadAutoTriggerChars } from './config'
+import { isFn } from '../../lib/is'
 
 const debug = createDebug('SLASH_DEBUG', '/tmp/slash-debug.log')
 
@@ -25,7 +26,7 @@ let cachedAuto: AutocompleteItem[] | null = null
 
 export default function(pi: ExtensionAPI) {
   pi.on('session_start', (_event, ctx) => {
-    if (typeof ctx.ui.addAutocompleteProvider !== 'function') return
+    if (ctx.mode !== 'tui' || !isFn(ctx.ui.addAutocompleteProvider)) return
 
     const autoChars = loadAutoTriggerChars()
     const autoSources = loadAutoSources()

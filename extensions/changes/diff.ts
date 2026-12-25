@@ -25,6 +25,7 @@ import {
   type TurnArchivePayload,
 } from './store'
 import { type CompareText, countTextLines, TextDiffCache } from './text-diff'
+import { isStr } from '../../lib/is'
 
 const execFileAsync = promisify(execFile)
 const GIT_TIMEOUT_MS = 5000
@@ -60,7 +61,7 @@ export async function runGitReadOnly(
 /** 纯只读获取当前 HEAD 短哈希（非 git 目录或尚无提交时返回 undefined） */
 export async function readGitHead(cwd: string): Promise<string | undefined> {
   const out = await runGitReadOnly(['rev-parse', '--short', 'HEAD'], cwd)
-  if (typeof out !== 'string') return undefined
+  if (!isStr(out)) return undefined
   const sha = out.trim()
   return sha || undefined
 }
@@ -68,7 +69,7 @@ export async function readGitHead(cwd: string): Promise<string | undefined> {
 /** 纯只读获取 git 仓库根目录 */
 export async function readGitRepoRoot(cwd: string): Promise<string | undefined> {
   const out = await runGitReadOnly(['rev-parse', '--show-toplevel'], cwd)
-  if (typeof out !== 'string') return undefined
+  if (!isStr(out)) return undefined
   const root = out.trim()
   return root || undefined
 }
@@ -155,7 +156,7 @@ export async function collectGitChanges(
   if (!repoRoot) return { inGitRepo: false, items: [] }
 
   const rawStatus = await runGitReadOnly(['status', '--porcelain=v1', '-z', '-uall'], repoRoot)
-  if (typeof rawStatus !== 'string') {
+  if (!isStr(rawStatus)) {
     return { inGitRepo: true, repoRoot, items: [], error: 'Git status failed or timed out. Press r to retry.' }
   }
 
@@ -323,7 +324,7 @@ async function computeGitFileDiff(
 async function readGitNumstatMap(repoRoot: string): Promise<Map<string, { added: number; removed: number; binary: boolean }>> {
   const map = new Map<string, { added: number; removed: number; binary: boolean }>()
   const out = await runGitReadOnly(['diff', '--numstat', '-z', 'HEAD'], repoRoot)
-  if (typeof out !== 'string' || !out) return map
+  if (!isStr(out) || !out) return map
 
   const tokens = out.split('\0')
   for (let i = 0; i < tokens.length; i++) {

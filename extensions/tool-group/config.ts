@@ -41,6 +41,7 @@
  */
 import { type BgSpec, parseBgSpec } from '../../lib/fold-bar'
 import { readExtensionConfig, type SettingsReadOptions } from '../../lib/settings'
+import { asRecord, isArr, isBool, isNum, isStr } from '../../lib/is'
 
 const VALID_RUNNING_BEHAVIORS = new Set<RunningBehavior>(['show-running', 'expand-group', 'collapse'])
 const VALID_THINKING_RUNNING = new Set<ThinkingRunningBehavior>(['show', 'collapse'])
@@ -101,7 +102,7 @@ export function loadConfig(raw?: Record<string, unknown>, options?: SettingsRead
     showThinkingCount: cfg.showThinkingCount !== false,
     showThinkingPreview: cfg.showThinkingPreview !== false,
     expandNativeOnMemberOpen: cfg.expandNativeOnMemberOpen === true,
-    showIcons: typeof cfg.showIcons === 'boolean' ? cfg.showIcons : defaultShowIcons,
+    showIcons: isBool(cfg.showIcons) ? cfg.showIcons : defaultShowIcons,
     showDuration: cfg.showDuration !== false,
     showCodemodeChildren: cfg.showCodemodeChildren !== false,
     maxSummaryItems: parseIntRange(cfg.maxSummaryItems, 1, 20, DEFAULTS.maxSummaryItems),
@@ -117,36 +118,30 @@ export function loadConfig(raw?: Record<string, unknown>, options?: SettingsRead
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
-}
-
 function parseRunningBehavior(value: unknown): RunningBehavior | undefined {
-  return typeof value === 'string' && VALID_RUNNING_BEHAVIORS.has(value as RunningBehavior)
+  return isStr(value) && VALID_RUNNING_BEHAVIORS.has(value as RunningBehavior)
     ? value as RunningBehavior
     : undefined
 }
 
 function parseThinkingRunningBehavior(value: unknown): ThinkingRunningBehavior | undefined {
-  return typeof value === 'string' && VALID_THINKING_RUNNING.has(value as ThinkingRunningBehavior)
+  return isStr(value) && VALID_THINKING_RUNNING.has(value as ThinkingRunningBehavior)
     ? value as ThinkingRunningBehavior
     : undefined
 }
 
 function parseIntRange(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+  return isNum(value) && Number.isInteger(value) && value >= min && value <= max
     ? value
     : fallback
 }
 
 function parseToolNameList(value: unknown, fallback: readonly string[]): readonly string[] {
-  if (!Array.isArray(value)) return fallback
+  if (!isArr(value)) return fallback
   const out: string[] = []
   const seen = new Set<string>()
   for (const item of value) {
-    if (typeof item !== 'string') continue
+    if (!isStr(item)) continue
     const trimmed = item.trim()
     if (!trimmed || seen.has(trimmed)) continue
     seen.add(trimmed)
@@ -157,7 +152,7 @@ function parseToolNameList(value: unknown, fallback: readonly string[]): readonl
 
 function parseCommandName(value: unknown, fallback: string | false): string | false {
   if (value === false) return false
-  if (typeof value !== 'string') return fallback
+  if (!isStr(value)) return fallback
   const trimmed = value.trim().replace(/^\/+/, '')
   return trimmed && !/\s/.test(trimmed) ? trimmed : fallback
 }

@@ -24,6 +24,7 @@ import { getHighlightGrammarSig, resolveContainerBgAnsi, resolveDiffPalette } fr
 import { renderAdaptiveDiffLines } from '../diff-highlight/split'
 import type { ChangesConfig } from './config'
 import type { TurnArchivePayload, TurnChangesEntryData, TurnFileStatus, TurnFileSummary } from './store'
+import { isArr, isFn } from '../../lib/is'
 
 /** 写入会话时间线的轻量自定义条目类型（不进 LLM 上下文） */
 export const CHANGES_TURN_ENTRY = 'pi-changes-turn-v1'
@@ -41,7 +42,7 @@ export function renderTurnChangesBar(
   theme: Theme,
   options: TurnBarOptions,
 ): Component | undefined {
-  if (!data || !Array.isArray(data.files) || data.files.length === 0) return undefined
+  if (!data || !isArr(data.files) || data.files.length === 0) return undefined
   return new TurnChangesBarComponent(data, expanded, theme, options)
 }
 
@@ -459,7 +460,7 @@ function renderFileIcon(filePath: string, theme: Theme): string {
 }
 
 function boldText(theme: Theme, text: string): string {
-  return typeof theme.bold === 'function' ? theme.bold(text) : text
+  return isFn(theme.bold) ? theme.bold(text) : text
 }
 
 export interface TurnBarOptions {

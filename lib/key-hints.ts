@@ -2,6 +2,7 @@
  * 快捷键提示栏格式化工具：统一用主题 accent 高亮按键，dim 渲染动作说明与分隔符
  */
 import type { Theme, ThemeColor } from '@earendil-works/pi-coding-agent'
+import { isFn } from './is'
 
 /** 格式化单条快捷键提示（按键高亮、说明弱化，如 `a add` 中 `a` 用 accent 高亮） */
 export function formatKeyHint(
@@ -13,7 +14,7 @@ export function formatKeyHint(
   const keyColor = options.keyColor ?? 'accent'
   const labelColor = options.labelColor ?? 'dim'
   const coloredKey = theme.fg(keyColor, key)
-  const styledKey = options.boldKey && typeof theme.bold === 'function'
+  const styledKey = options.boldKey && isFn(theme.bold)
     ? theme.bold(coloredKey)
     : coloredKey
   return label ? `${styledKey}${theme.fg(labelColor, ` ${label}`)}` : styledKey

@@ -31,7 +31,7 @@ export default function(pi: ExtensionAPI) {
   const pending = new Map<string, ReturnType<typeof discover>>()
   const lifetime = new AbortController()
   const warn = (ctx: ExtensionContext | undefined, message: string) => {
-    if (ctx?.mode === 'tui' && ctx.hasUI) ctx.ui.notify(message, 'warning')
+    if (ctx?.hasUI) ctx.ui.notify(message, 'warning')
     else process.stderr.write(`${message}\n`)
   }
 
@@ -182,6 +182,15 @@ export default function(pi: ExtensionAPI) {
     if (event.model.provider !== 'acp') clearToolView()
   })
 
+  // 回复过程中插话：立即转给支持插话的后端，消息仍按 Pi 的排队投递，保证会话记录顺序
+  pi.on('input', (event, context) => {
+    if (event.streamingBehavior !== 'steer' || context.model?.provider !== 'acp') return
+    // 命令、提示词模板和技能需要 Pi 展开，原文转发会丢失内容
+    if (event.text.trimStart().startsWith('/')) return
+    const content: UserInput = event.images?.length ? [{ type: 'text', text: event.text }, ...event.images] : event.text
+    void provider.steer(content)
+  })
+
   pi.on('turn_end', (event) => {
     if (event.message.role !== 'assistant' || event.message.provider !== 'acp') return
     const snapshot = toolView.take()
@@ -191,6 +200,7 @@ export default function(pi: ExtensionAPI) {
 
   pi.on('agent_end', () => {
     clearToolView()
+    provider.settle()
     mainInput = undefined
     mainSignal = undefined
   })

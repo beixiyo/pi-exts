@@ -30,6 +30,7 @@ import {
 } from '../../lib/tool-icons'
 import type { ToolGroupConfig } from './config'
 import type { CodemodeNestedCall, ContentBlock, MemberStatus, ToolGroup, ToolGroupMember } from './grouping'
+import { isArr, isNum, isObj, isStr } from '../../lib/is'
 
 const MAX_TARGET_CHARS = 96
 const MAX_ERROR_CHARS = 120
@@ -398,7 +399,7 @@ function formatMemberDetail(
 }
 
 function formatMemberTarget(member: ToolGroupMember, cwd: string): string {
-  const args = member.args && typeof member.args === 'object' ? member.args as Record<string, unknown> : undefined
+  const args = isObj(member.args) ? member.args as Record<string, unknown> : undefined
   if (!args) return ''
 
   const name = member.toolName.toLowerCase()
@@ -455,7 +456,7 @@ function formatMemberMetric(member: ToolGroupMember, theme: Theme, config: ToolG
 
   if (member.toolName === 'edit') {
     const diff = (member.details as EditToolDetails | undefined)?.diff
-    if (typeof diff === 'string') {
+    if (isStr(diff)) {
       const stats = countDiffLines(diff)
       if (stats.added > 0 || stats.removed > 0) {
         const parts: string[] = []
@@ -530,8 +531,8 @@ function displayToolName(name: string): string {
 }
 
 function formatReadRange(args: Record<string, unknown>): string {
-  const offset = typeof args.offset === 'number' && Number.isInteger(args.offset) && args.offset > 0 ? args.offset : undefined
-  const limit = typeof args.limit === 'number' && Number.isInteger(args.limit) && args.limit > 0 ? args.limit : undefined
+  const offset = isNum(args.offset) && Number.isInteger(args.offset) && args.offset > 0 ? args.offset : undefined
+  const limit = isNum(args.limit) && Number.isInteger(args.limit) && args.limit > 0 ? args.limit : undefined
   if (offset !== undefined && limit !== undefined) return `${offset}-${offset + limit - 1}`
   if (offset !== undefined) return `${offset}+`
   if (limit !== undefined) return `1-${limit}`
@@ -539,9 +540,9 @@ function formatReadRange(args: Record<string, unknown>): string {
 }
 
 function extractCodemodeSnippet(args: unknown): string {
-  if (!args || typeof args !== 'object') return ''
+  if (!isObj(args)) return ''
   const code = (args as { code?: unknown }).code
-  if (typeof code !== 'string') return ''
+  if (!isStr(code)) return ''
   for (const rawLine of code.split(/\r?\n/)) {
     const line = rawLine.trim()
     if (!line || line.startsWith('// @options:')) continue
@@ -561,10 +562,10 @@ function countDiffLines(diff: string): { added: number; removed: number } {
 }
 
 function countResultLines(content: readonly ContentBlock[] | undefined): number {
-  if (!Array.isArray(content)) return 0
+  if (!isArr(content)) return 0
   let total = 0
   for (const block of content) {
-    if (block.type !== 'text' || typeof block.text !== 'string') continue
+    if (block.type !== 'text' || !isStr(block.text)) continue
     const trimmed = block.text.trim()
     if (!trimmed) continue
     total += trimmed.split(/\r?\n/).length
@@ -589,7 +590,7 @@ function shortenDisplayPath(rawPath: string, cwd: string): string {
 function firstStringField(record: Record<string, unknown>, keys: readonly string[]): string | undefined {
   for (const key of keys) {
     const value = record[key]
-    if (typeof value === 'string' && value.trim()) return value
+    if (isStr(value) && value.trim()) return value
   }
   return undefined
 }

@@ -7,6 +7,7 @@ import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
 import { autoResolve, colorize } from './colors'
 import { CONFIG, type LeftSegmentType, type RightSegmentType } from './config'
 import type { RightSegmentPart, StatusRowItem, StatusSpan, StatusTone } from './segments'
+import { isStr } from '../../lib/is'
 
 /** 构造 footer 渲染函数
  * color 随段带出：auto 在 normal 档按展开后的段序轮换色板；
@@ -75,7 +76,7 @@ function collectSpanMatches(text: string, spans: readonly StatusSpan[]) {
 
 function renderStatusItem(theme: Theme, item: string | StatusRowItem) {
   const base = CONFIG.statusRow.color
-  if (typeof item === 'string') return colorize(theme, base, item)
+  if (isStr(item)) return colorize(theme, base, item)
   const { text, tone, spans } = item
   if (!spans?.length) return colorize(theme, tone ?? base, text)
 

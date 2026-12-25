@@ -5,6 +5,7 @@ import type { MessageRenderer, MessageRenderOptions, Theme } from '@earendil-wor
 import { Box, Text, truncateToWidth } from '@earendil-works/pi-tui'
 import { describeSchedule, formatCountdown, formatDateTime, previewJobRuns } from './parser'
 import type { ScheduledJob, ScheduleTriggerDetails } from './types'
+import { isStr } from '../../lib/is'
 
 type CustomMessage<T> = Parameters<MessageRenderer<T>>[0]
 
@@ -24,7 +25,7 @@ export function renderTriggerMessage(
   const box = new Box(1, 0)
 
   if (!details) {
-    const fallback = typeof message.content === 'string' ? message.content : 'Scheduled task triggered'
+    const fallback = isStr(message.content) ? message.content : 'Scheduled task triggered'
     box.addChild(new Text(theme.fg('accent', `⏱ ${fallback}`), 0, 0))
     return box
   }

@@ -1,36 +1,33 @@
 import { createHash } from 'node:crypto'
 import { readExtensionConfig } from '../../lib/settings'
 import { isKnownUpdateType } from './update-types'
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-}
+import { asRecord, isArr, isBool, isNum, isRecord, isStr } from '../../lib/is'
 
 /** 只从用户级配置和进程环境读取可执行命令，避免仓库借模型刷新执行命令 */
 export function readAgents(): AgentConfig[] {
   const config = readExtensionConfig('acp', { projectTrusted: false })
   const overrides = process.env.PI_ACP_AGENTS
-  const agents = new Map(Object.entries(record(config?.agents)))
+  const agents = new Map(Object.entries(asRecord(config?.agents) ?? {}))
 
   if (overrides) {
     const parsed: unknown = JSON.parse(overrides)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('PI_ACP_AGENTS must be a JSON object')
+    if (!isRecord(parsed)) throw new Error('PI_ACP_AGENTS must be a JSON object')
 
-    for (const [id, value] of Object.entries(record(parsed))) {
+    for (const [id, value] of Object.entries(parsed)) {
       if (value === null) agents.delete(id)
-      else agents.set(id, { ...record(agents.get(id)), ...record(value) })
+      else agents.set(id, { ...(asRecord(agents.get(id)) ?? {}), ...(asRecord(value) ?? {}) })
     }
   }
 
   return [...agents].map(([id, value]) => {
-    const { command, args = [], env = {}, autoApproveTools = false, authMethod, timeoutMs = 15000, hooks } = record(value)
+    const { command, args = [], env = {}, autoApproveTools = false, authMethod, timeoutMs = 15000, hooks } = asRecord(value) ?? {}
     if (
-      !/^[\w.-]+$/.test(id) || typeof command !== 'string' || !command.trim()
-      || !Array.isArray(args) || !args.every((arg) => typeof arg === 'string')
-      || !env || typeof env !== 'object' || Array.isArray(env) || !Object.values(env).every((v) => typeof v === 'string')
-      || (typeof autoApproveTools !== 'boolean' && autoApproveTools !== 'allow_once' && autoApproveTools !== 'allow_always')
-      || (authMethod !== undefined && typeof authMethod !== 'string')
-      || typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000
+      !/^[\w.-]+$/.test(id) || !isStr(command) || !command.trim()
+      || !isArr(args) || !args.every((arg) => isStr(arg))
+      || !isRecord(env) || !Object.values(env).every((v) => isStr(v))
+      || (!isBool(autoApproveTools) && autoApproveTools !== 'allow_once' && autoApproveTools !== 'allow_always')
+      || (authMethod !== undefined && !isStr(authMethod))
+      || !isNum(timeoutMs) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000
     ) {
       throw new Error(`Invalid ACP configuration for agent ${id}`)
     }
@@ -41,12 +38,12 @@ export function readAgents(): AgentConfig[] {
 
 function readHooks(id: string, hooks: unknown): HookConfig[] | undefined {
   if (hooks === undefined) return
-  if (!Array.isArray(hooks)) throw new Error(`Invalid ACP hooks for agent ${id}`)
+  if (!isArr(hooks)) throw new Error(`Invalid ACP hooks for agent ${id}`)
   return hooks.map((value) => {
-    const { events, command, args = [] } = record(value)
+    const { events, command, args = [] } = asRecord(value) ?? {}
     if (
-      !Array.isArray(events) || !events.length || !events.every(isKnownUpdateType)
-      || typeof command !== 'string' || !command.trim() || !Array.isArray(args) || !args.every((arg) => typeof arg === 'string')
+      !isArr(events) || !events.length || !events.every(isKnownUpdateType)
+      || !isStr(command) || !command.trim() || !isArr(args) || !args.every((arg) => isStr(arg))
     ) {
       throw new Error(`Invalid ACP hook for agent ${id}: expected supported ACP session update types in events, a command and optional args`)
     }

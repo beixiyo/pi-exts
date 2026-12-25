@@ -2,6 +2,7 @@ import type { CodemodeToolDetails, ExtensionAPI, Theme, ToolRenderers } from '@e
 import { type Component, Text, type TuiMouseEvent, visibleWidth } from '@earendil-works/pi-tui'
 import { commandIconKey, paintToolIcon, toolCommand, toolIcon, toolIconsEnabled, toolPath } from '../../lib/tool-icons'
 import { decorateCodeBlocks } from './code-blocks'
+import { isArr, isObj, isStr } from '../../lib/is'
 
 const codemodeSummary = Symbol('codemodeSummary')
 const maxCodemodeIcons = 6
@@ -64,13 +65,13 @@ function codemodeRenderer(original: ToolRenderers | undefined): ToolRenderers | 
 
 function formatCodemodeSummary(details: CodemodeToolDetails | undefined, theme: Theme): string {
   const calls = details?.calls
-  if (!Array.isArray(calls)) return ''
+  if (!isArr(calls)) return ''
 
   const glyphs = new Set<string>()
   const items: string[] = []
   for (const call of calls) {
     const name = call?.name
-    if (typeof name !== 'string' || !name) continue
+    if (!isStr(name) || !name) continue
     const icon = toolIcon(name) ?? toolIcon('tool')!
     if (glyphs.has(icon.glyph)) continue
     if (items.length === maxCodemodeIcons) {
@@ -112,7 +113,7 @@ function fallbackTitle(name: string, bold: (value: string) => string, args: unkn
 }
 
 function isChildBox(component: unknown): component is ChildBox {
-  return component !== null && typeof component === 'object' && 'children' in component && Array.isArray((component as ChildBox).children)
+  return isObj(component) && 'children' in component && isArr((component as ChildBox).children)
 }
 
 // renderShell: 'self' 的组件（如内置 edit 的 Box）自带背景与上下 padding，不能在外部套 IconHeader；

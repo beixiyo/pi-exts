@@ -3,6 +3,7 @@ import type { AutocompleteItem, AutocompleteProvider } from '@earendil-works/pi-
 import { homedir } from 'node:os'
 import type { SymbolReferenceConfig } from './config'
 import { parseSymbols, toItems } from './symbols'
+import { isStr } from '../../lib/is'
 
 function debounce(ms: number, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
@@ -98,7 +99,7 @@ export function createSymbolProvider(current: AutocompleteProvider, options: Sym
             if (!details && !truncated && Buffer.byteLength(result.stdout, 'utf8') <= execOptions.maxBuffer) {
               try {
                 const failure = JSON.parse(result.stdout) as { error?: { message?: unknown } } | null
-                if (typeof failure?.error?.message === 'string') details = failure.error.message.trim()
+                if (isStr(failure?.error?.message)) details = failure.error.message.trim()
               }
               catch {
                 // 外部 CLI 不一定输出 JSON，保留通用退出状态作为回退

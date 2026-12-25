@@ -15,9 +15,9 @@ import { codexAdapter } from './codex'
 import { deepseekAdapter } from './deepseek'
 import { openaiAdapter } from './openai'
 import { openrouterAdapter } from './openrouter'
-import { asObject } from './parse'
 import type { ProviderAdapter, ProviderCredential, QuotaSegment } from './types'
 import { zaiAdapter } from './zai'
+import { asRecord, isNum, isStr } from '../is'
 
 /** 配额拉取调试日志：QUOTA_DEBUG=1 启动 pi 后写入 /tmp/quota-debug.log（默认关闭零开销） */
 const debug = createDebug('QUOTA_DEBUG', '/tmp/quota-debug.log')
@@ -35,7 +35,7 @@ export const ADAPTERS: readonly ProviderAdapter[] = [
 function readAuthProviders(): Record<string, unknown> {
   try {
     const auth: unknown = JSON.parse(readFileSync(join(getAgentDir(), 'auth.json'), 'utf8'))
-    return auth && typeof auth === 'object' ? (auth as Record<string, unknown>) : {}
+    return asRecord(auth) ?? {}
   }
   catch {
     return {}
@@ -45,16 +45,16 @@ function readAuthProviders(): Record<string, unknown> {
 /** 单个 adapter 的凭证解析：entry 的 key（API key）或 access（OAuth token）按序 → envKey */
 function resolveCredential(adapter: ProviderAdapter, providers: Record<string, unknown>): ProviderCredential | undefined {
   for (const name of adapter.authKeys) {
-    const entry = asObject(providers[name])
+    const entry = asRecord(providers[name])
     if (!entry) continue
-    const key = typeof entry.key === 'string' && entry.key
+    const key = isStr(entry.key) && entry.key
       ? entry.key
-      : typeof entry.access === 'string' && entry.access
+      : isStr(entry.access) && entry.access
       ? entry.access
       : undefined
     if (!key) continue
-    const accountId = typeof entry.accountId === 'string' && entry.accountId ? entry.accountId : undefined
-    const expiresAt = typeof entry.expires === 'number' && entry.expires > 0 ? entry.expires : undefined
+    const accountId = isStr(entry.accountId) && entry.accountId ? entry.accountId : undefined
+    const expiresAt = isNum(entry.expires) && entry.expires > 0 ? entry.expires : undefined
     return { key, authKey: name, ...(accountId ? { accountId } : {}), ...(expiresAt ? { expiresAt } : {}) }
   }
   const env = adapter.envKey ? process.env[adapter.envKey] : undefined

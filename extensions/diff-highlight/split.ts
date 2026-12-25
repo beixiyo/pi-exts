@@ -24,6 +24,7 @@ import {
   type TextRange,
   wrapCodeLine,
 } from './render'
+import { isFn } from '../../lib/is'
 
 const MIN_FORCE_SPLIT_WIDTH = 48
 
@@ -370,11 +371,11 @@ function getThemeSignature(theme: Theme, config: DiffHighlightConfig): string {
   const getFgAnsi = (theme as Partial<Theme>).getFgAnsi
   const getColorMode = (theme as Partial<Theme>).getColorMode
   const appearance = (theme as Partial<Theme>).appearance ?? ''
-  const mode = typeof getColorMode === 'function' ? getColorMode.call(theme) : ''
-  const kw = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'syntaxKeyword') : ''
-  const txt = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, config.syntax.plainFg) : ''
-  const add = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'toolDiffAdded') : ''
-  const del = typeof getFgAnsi === 'function' ? getFgAnsi.call(theme, 'toolDiffRemoved') : ''
+  const mode = isFn(getColorMode) ? getColorMode.call(theme) : ''
+  const kw = isFn(getFgAnsi) ? getFgAnsi.call(theme, 'syntaxKeyword') : ''
+  const txt = isFn(getFgAnsi) ? getFgAnsi.call(theme, config.syntax.plainFg) : ''
+  const add = isFn(getFgAnsi) ? getFgAnsi.call(theme, 'toolDiffAdded') : ''
+  const del = isFn(getFgAnsi) ? getFgAnsi.call(theme, 'toolDiffRemoved') : ''
   return `${appearance}|${mode}|${kw}|${txt}|${add}|${del}|${getHighlightGrammarSig()}`
 }
 

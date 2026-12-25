@@ -30,6 +30,7 @@
  */
 import { readExtensionConfig, type SettingsReadOptions } from '../../lib/settings'
 import type { NaturalLanguageFallback, ScheduleConfig, ScheduleWidgetMode } from './types'
+import { isNum, isStr } from '../../lib/is'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_TTL_MS = 365 * DAY_MS
@@ -87,20 +88,20 @@ function parseWidgetMode(value: unknown): ScheduleWidgetMode | undefined {
 }
 
 function parseIntRange(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+  return isNum(value) && Number.isInteger(value) && value >= min && value <= max
     ? value
     : fallback
 }
 
 function parseIdentifier(value: unknown, fallback: string | false, stripLeadingSlash: boolean): string | false {
   if (value === false) return false
-  if (typeof value !== 'string') return fallback
+  if (!isStr(value)) return fallback
   const trimmed = stripLeadingSlash ? value.trim().replace(/^\/+/, '') : value.trim()
   return trimmed && !/\s/.test(trimmed) ? trimmed : fallback
 }
 
 function parseTimezone(value: unknown): string {
-  if (typeof value !== 'string') return ''
+  if (!isStr(value)) return ''
   const trimmed = value.trim()
   if (!trimmed) return ''
   try {

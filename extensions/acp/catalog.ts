@@ -9,6 +9,7 @@ import { getAgentDir } from '../../lib/settings'
 import type { AgentConfig } from './config'
 import { commandHash } from './config'
 import { authenticate, describeError, launch } from './connection'
+import { isArr, isBool, isObj, isStr } from '../../lib/is'
 
 const levels = {
   off: ['off', 'none', 'disabled'],
@@ -54,14 +55,14 @@ export function describeSession(session: Omit<NewSessionResponse, 'sessionId'>) 
 
 // 2.x 原样交付响应，但稳定 schema 不再声明旧 models 字段；只解析实际需要的值
 function legacyModelState(session: object) {
-  if (!('models' in session) || !session.models || typeof session.models !== 'object') return
+  if (!('models' in session) || !isObj(session.models)) return
   const state = session.models
-  if (!('availableModels' in state) || !Array.isArray(state.availableModels)) return
+  if (!('availableModels' in state) || !isArr(state.availableModels)) return
   const availableModels = state.availableModels.flatMap((item: unknown) => {
-    if (!item || typeof item !== 'object' || !('modelId' in item) || typeof item.modelId !== 'string') return []
-    return [{ modelId: item.modelId, name: 'name' in item && typeof item.name === 'string' ? item.name : item.modelId }]
+    if (!isObj(item) || !('modelId' in item) || !isStr(item.modelId)) return []
+    return [{ modelId: item.modelId, name: 'name' in item && isStr(item.name) ? item.name : item.modelId }]
   })
-  const currentModelId = 'currentModelId' in state && typeof state.currentModelId === 'string' ? state.currentModelId : undefined
+  const currentModelId = 'currentModelId' in state && isStr(state.currentModelId) ? state.currentModelId : undefined
   return { availableModels, currentModelId }
 }
 
@@ -107,8 +108,8 @@ export function readCatalog(agent: AgentConfig, cwd: string, maxAgeMs = Infinity
     if (maxAgeMs !== Infinity && Date.now() - statSync(file).mtimeMs >= maxAgeMs) return undefined
     const result = JSON.parse(readFileSync(file, 'utf8')) as Catalog
     if (
-      typeof result.image !== 'boolean' || !Array.isArray(result.models)
-      || !result.models.every((model) => typeof model?.id === 'string' && typeof model.name === 'string')
+      !isBool(result.image) || !isArr(result.models)
+      || !result.models.every((model) => isStr(model?.id) && isStr(model.name))
     ) return undefined
     if (result.thought) thinkingMap(result.thought) // 忽略不兼容的旧缓存
     return result

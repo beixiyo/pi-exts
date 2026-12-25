@@ -27,6 +27,7 @@ import {
   wrapCodeLine,
 } from './render'
 import { HighlightedDiff } from './split'
+import { isFn, isStr } from '../../lib/is'
 
 const DARK_THEME_PATH = resolve(
   process.cwd(),
@@ -47,7 +48,7 @@ function loadRealTheme(jsonPath: string, mode: 'truecolor' | '256color' = 'truec
   }
   const vars = raw.vars ?? {}
   const resolveVal = (v: string | number): string | number => {
-    if (typeof v !== 'string') return v
+    if (!isStr(v)) return v
     let cur = v
     while (cur in vars) cur = String(vars[cur])
     return cur
@@ -363,7 +364,7 @@ describe('语法高亮、多主题切换与 256 色模式', () => {
     const themeProxy = new Proxy({} as Theme, {
       get(_target, prop) {
         const value = Reflect.get(active, prop, active)
-        return typeof value === 'function' ? value.bind(active) : value
+        return isFn(value) ? value.bind(active) : value
       },
     })
 

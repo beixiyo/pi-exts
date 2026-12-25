@@ -14,7 +14,7 @@
  *   }
  */
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
-import { copyText } from '../../lib/clipboard'
+import { copyText, needsRemoteClipboard } from '../../lib/clipboard'
 import { readExtensionConfig } from '../../lib/settings'
 import { renderStatusCard, type StatusData } from './card'
 import { collectStatus } from './collect'
@@ -31,11 +31,12 @@ export default function(pi: ExtensionAPI) {
     description: 'Show session info (cwd, session file, resume command) and copy to clipboard for handoff',
     handler: async (_args, ctx) => {
       const data = await collectStatus(pi, ctx)
+      const isTui = ctx.mode === 'tui'
 
-      // 默认复制（statusCard.copyToClipboard 可关），接力时直接粘贴即可；失败不阻断卡片展示
-      if (copyEnabled()) {
+      // 默认复制（statusCard.copyToClipboard 可关），接力时直接粘贴即可；非 TUI 下跳过远程 OSC 52 避免污染协议 stdout
+      if (copyEnabled() && (isTui || !needsRemoteClipboard())) {
         try {
-          await copyText(data.plainText)
+          await copyText(data.plainText, { allowRemote: isTui })
           if (ctx.hasUI) ctx.ui.notify('Session info copied to clipboard', 'info')
         }
         catch {
@@ -43,7 +44,7 @@ export default function(pi: ExtensionAPI) {
         }
       }
 
-      if (ctx.hasUI) {
+      if (ctx.hasUI && isTui) {
         pi.appendEntry('status-card', data)
       }
       else {

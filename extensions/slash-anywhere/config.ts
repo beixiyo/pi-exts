@@ -13,6 +13,7 @@
  */
 import type { SlashCommandInfo } from '@earendil-works/pi-coding-agent'
 import { readExtensionConfig } from '../../lib/settings'
+import { isArr, isStr } from '../../lib/is'
 
 /** 内置已占用的触发符（文件 @ / 引号 " / 手动通道 /），自定义时跳过；
  * 配置 / 会让行首命令名被句中自动通道劫持，且与「/ 始终走 Tab 手动触发」矛盾 */
@@ -25,9 +26,9 @@ const COMMAND_SOURCES: readonly CommandSource[] = ['extension', 'prompt', 'skill
 /** 配置归一化：单个非字母数字符号、去重、避开内置 */
 export function loadAutoTriggerChars(): string[] {
   const raw = readExtensionConfig('slashAnywhere')?.autoTriggerChars
-  if (!Array.isArray(raw)) return ['$']
+  if (!isArr(raw)) return ['$']
   const chars = raw.filter((c): c is string =>
-    typeof c === 'string' && c.length === 1 && /[^\w\s]/.test(c) && !RESERVED_CHARS.has(c))
+    isStr(c) && c.length === 1 && /[^\w\s]/.test(c) && !RESERVED_CHARS.has(c))
   return [...new Set(chars)]
 }
 
@@ -35,9 +36,9 @@ export function loadAutoTriggerChars(): string[] {
  * / + Tab 手动通道始终补全全部，不受此配置影响 */
 export function loadAutoSources(): ReadonlySet<CommandSource> {
   const raw = readExtensionConfig('slashAnywhere')?.autoSources
-  if (!Array.isArray(raw)) return new Set<CommandSource>(['skill'])
+  if (!isArr(raw)) return new Set<CommandSource>(['skill'])
   const picked = raw.filter((s): s is CommandSource =>
-    typeof s === 'string' && (COMMAND_SOURCES as readonly string[]).includes(s))
+    isStr(s) && (COMMAND_SOURCES as readonly string[]).includes(s))
   return new Set<CommandSource>(picked.length > 0 ? picked : ['skill'])
 }
 

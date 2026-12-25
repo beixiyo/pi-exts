@@ -943,6 +943,18 @@ describe('三层交互、运行态切换、兼容 tool-icons 与 diff-highlight'
     expect(setToolsExpanded).toHaveBeenCalledWith(false)
     expect(comp.render(90)).toHaveLength(4)
   })
+
+  it('RPC 模式下跳过分组状态跟踪，并在命令中提示仅支持 TUI', async () => {
+    const setToolsExpanded = vi.fn()
+    const harness = mountHarness([], DEFAULTS, undefined, plainTheme, {
+      getToolsExpanded: () => true,
+      setToolsExpanded,
+    }, 'rpc')
+
+    expect(setToolsExpanded).not.toHaveBeenCalled()
+    await harness.commands.get('tool-group')!.handler('status', harness.ctx as never)
+    expect(harness.notifications.at(-1)).toBe('/tool-group requires TUI mode')
+  })
 })
 
 function mountHarness(
@@ -951,6 +963,7 @@ function mountHarness(
   now?: () => number,
   themeOverride: Theme = plainTheme,
   uiExtras: Partial<ExtensionContext['ui']> = {},
+  mode: ExtensionContext['mode'] = 'tui',
 ) {
   const listeners = new Map<string, Array<(event: unknown, ctx: ExtensionContext) => void>>()
   const commands = new Map<string, {
@@ -963,6 +976,7 @@ function mountHarness(
 
   const ctx = {
     cwd: process.cwd(),
+    mode,
     sessionManager: {
       buildContextEntries: () => entries,
       getLeafId: () => entries.at(-1)?.id ?? null,

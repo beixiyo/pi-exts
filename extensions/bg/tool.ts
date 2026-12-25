@@ -5,6 +5,7 @@ import { Type } from 'typebox'
 import { plainText } from './logs'
 import { isActive, type TaskRegistry } from './registry'
 import { checkLabel, renderOutput, taskLine, taskList, taskOutput } from './renderer'
+import { isBool } from '../../lib/is'
 
 const parameters = Type.Object({
   action: StringEnum(['run', 'status', 'logs', 'update', 'kill'] as const),
@@ -51,7 +52,7 @@ export function createBgTool(getRegistry: () => TaskRegistry): ToolDefinition<ty
         if (finished) registry.markAgentSeen(task)
       }
       else if (args.action === 'update') {
-        if (typeof args.autoCheck !== 'boolean') throw new Error('update requires autoCheck: true or false.')
+        if (!isBool(args.autoCheck)) throw new Error('update requires autoCheck: true or false.')
         if (args.command !== undefined || args.name !== undefined || args.timeoutSeconds !== undefined || args.lines !== undefined) {
           throw new Error('update only supports changing autoCheck.')
         }

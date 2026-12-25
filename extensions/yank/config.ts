@@ -15,6 +15,7 @@
  *   }
  */
 import { readExtensionConfig } from '../../lib/settings'
+import { isNum } from '../../lib/is'
 
 /** 列表模式：回答（可展开代码块）/ 代码块 / 用户问题 */
 export type YankMode = 'answers' | 'codes' | 'questions'
@@ -39,7 +40,7 @@ export function loadConfig(): YankConfig {
   const cfg = readExtensionConfig('yank')
   const int = (key: string, fallback: number): number => {
     const value = cfg?.[key]
-    return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback
+    return isNum(value) && Number.isInteger(value) && value > 0 ? value : fallback
   }
   const mode = cfg?.defaultMode
   return {

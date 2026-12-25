@@ -10,25 +10,26 @@ import { execFile } from 'node:child_process'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
 import { readExtensionConfig } from '../settings'
-import { asNumber, asObject, fmtDuration } from './parse'
+import { asNumber, fmtDuration } from './parse'
 import type { QuotaSegmentBase } from './types'
+import { asRecord, isArr, isStr } from '../is'
 
 const execFileAsync = promisify(execFile)
 
 /** 解析 agy --print /usage --output-format json 响应为配额段 */
 export function parseAgyUsage(payload: unknown, remoteModelId?: string, nowMs: number = Date.now()): QuotaSegmentBase[] {
-  const root = asObject(payload)
+  const root = asRecord(payload)
   if (!root) return []
-  if (typeof root.status === 'string' && root.status !== 'SUCCESS') {
+  if (isStr(root.status) && root.status !== 'SUCCESS') {
     throw new Error(`agy usage status=${root.status}`)
   }
 
-  const data = asObject(asObject(root.command)?.data)
-  const rawGroups = Array.isArray(data?.groups) ? data.groups.map(asObject).filter((g): g is Record<string, unknown> => g !== undefined) : []
+  const data = asRecord(asRecord(root.command)?.data)
+  const rawGroups = isArr(data?.groups) ? data.groups.map(asRecord).filter((g): g is Record<string, unknown> => g !== undefined) : []
   if (!rawGroups.length) return []
 
   const group = pickGroup(rawGroups, remoteModelId)
-  const rawBuckets = Array.isArray(group.buckets) ? group.buckets.map(asObject).filter((b): b is Record<string, unknown> => b !== undefined) : []
+  const rawBuckets = isArr(group.buckets) ? group.buckets.map(asRecord).filter((b): b is Record<string, unknown> => b !== undefined) : []
 
   let fiveHour: QuotaWindow | undefined
   let weekly: QuotaWindow | undefined
@@ -70,18 +71,18 @@ export function resolveAgyCommand(modelId?: string): AgyCommandTarget | undefine
   if (!agentId) return undefined
 
   const agents = readUserAcpAgents()
-  const raw = asObject(agents.get(agentId))
-  const command = typeof raw?.command === 'string' && raw.command.trim() ? raw.command.trim() : undefined
+  const raw = asRecord(agents.get(agentId))
+  const command = isStr(raw?.command) && raw.command.trim() ? raw.command.trim() : undefined
   if (!command) return undefined
 
   const bin = basename(command).toLowerCase()
   if (bin !== 'agy' && bin !== 'agy.exe') return undefined
 
-  const rawEnv = asObject(raw?.env)
+  const rawEnv = asRecord(raw?.env)
   const env: Record<string, string> = {}
   if (rawEnv) {
     for (const [k, v] of Object.entries(rawEnv)) {
-      if (typeof v === 'string') env[k] = v
+      if (isStr(v)) env[k] = v
     }
   }
 
@@ -112,15 +113,15 @@ export async function fetchAgyQuota(modelId: string | undefined, signal: AbortSi
 
 function readUserAcpAgents(): Map<string, unknown> {
   const config = readExtensionConfig('acp', { projectTrusted: false })
-  const agents = new Map(Object.entries(asObject(config?.agents) ?? {}))
+  const agents = new Map(Object.entries(asRecord(config?.agents) ?? {}))
   const overrides = process.env.PI_ACP_AGENTS
   if (overrides) {
     try {
-      const parsed = asObject(JSON.parse(overrides))
+      const parsed = asRecord(JSON.parse(overrides))
       if (parsed) {
         for (const [id, value] of Object.entries(parsed)) {
           if (value === null) agents.delete(id)
-          else agents.set(id, { ...(asObject(agents.get(id)) ?? {}), ...(asObject(value) ?? {}) })
+          else agents.set(id, { ...(asRecord(agents.get(id)) ?? {}), ...(asRecord(value) ?? {}) })
         }
       }
     }
@@ -136,19 +137,19 @@ function pickGroup(groups: readonly Record<string, unknown>[], remoteModelId?: s
   const isThirdParty = /claude|gpt/.test(normalized)
 
   const match = groups.find((group) => {
-    const name = typeof group.name === 'string' ? group.name.toLowerCase() : ''
-    const buckets = Array.isArray(group.buckets) ? group.buckets.map(asObject) : []
+    const name = isStr(group.name) ? group.name.toLowerCase() : ''
+    const buckets = isArr(group.buckets) ? group.buckets.map(asRecord) : []
     if (isThirdParty) {
-      return buckets.some((b) => typeof b?.id === 'string' && b.id.startsWith('3p-')) || /claude|gpt/.test(name)
+      return buckets.some((b) => isStr(b?.id) && b.id.startsWith('3p-')) || /claude|gpt/.test(name)
     }
-    return buckets.some((b) => typeof b?.id === 'string' && b.id.startsWith('gemini-')) || name.includes('gemini')
+    return buckets.some((b) => isStr(b?.id) && b.id.startsWith('gemini-')) || name.includes('gemini')
   })
 
   return match ?? groups[0]!
 }
 
 function parseResetTime(value: unknown): number | undefined {
-  if (typeof value !== 'string' || !value) return undefined
+  if (!isStr(value) || !value) return undefined
   const ts = Date.parse(value)
   // 过滤 1970-01-01T00:00:00Z 等未进入计时的零值占位
   return Number.isFinite(ts) && ts > 86_400_000 ? ts : undefined

@@ -18,7 +18,7 @@ import slashAnywhere from './index'
 
 type SessionStartHandler = (
   event: unknown,
-  ctx: { ui: { addAutocompleteProvider: (factory: (current: AutocompleteProvider) => AutocompleteProvider) => void } },
+  ctx: { mode: string; ui: { addAutocompleteProvider: (factory: (current: AutocompleteProvider) => AutocompleteProvider) => void } },
 ) => void
 
 /** 挂载扩展，返回包装后的 provider 与内置 provider spy */
@@ -42,6 +42,7 @@ function mount(current: AutocompleteProvider, commands: { name: string; source: 
   // 扩展会注册多个 session_start（provider + 缓存清理），全部触发
   for (const handler of handlers) {
     handler(undefined, {
+      mode: 'tui',
       ui: {
         addAutocompleteProvider: (f) => {
           factory = f
@@ -197,5 +198,19 @@ describe('slash-anywhere getSuggestions', () => {
     const next = provider.applyCompletion(lines, 1, 4, { value: 'vue-skill', label: 'vue-skill' }, '$vue')
 
     expect(next).toEqual({ lines: ['第一行', '/vue-skill ', '第三行'], cursorLine: 1, cursorCol: 11 })
+  })
+
+  it('非 TUI 模式（如 RPC）不注册补全器', () => {
+    const handlers: SessionStartHandler[] = []
+    const pi = {
+      on: vi.fn((_event: string, cb: SessionStartHandler) => {
+        handlers.push(cb)
+      }),
+      getCommands: vi.fn(() => []),
+    } as unknown as ExtensionAPI
+    const addAutocompleteProvider = vi.fn()
+    slashAnywhere(pi)
+    for (const handler of handlers) handler(undefined, { mode: 'rpc', ui: { addAutocompleteProvider } })
+    expect(addAutocompleteProvider).not.toHaveBeenCalled()
   })
 })

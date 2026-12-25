@@ -8,6 +8,7 @@
 import type { Theme, ThemeBg, ThemeColor } from '@earendil-works/pi-coding-agent'
 import { backgroundAnsi, type Color, parseColor, truncateToWidth, visibleWidth } from '@earendil-works/pi-tui'
 import { uiIcon } from './tool-icons'
+import { isFn, isNum, isStr } from './is'
 
 const VALID_THEME_BGS = new Set<string>([
   'selectedBg',
@@ -24,13 +25,13 @@ const SGR_RE = /\x1b\[([0-9;]*)m/g
 /** 解析配置中的背景色声明：支持主题 token、颜色值或 'transparent' */
 export function parseBgSpec(value: unknown): BgSpec | undefined {
   if (value === 'transparent') return { kind: 'transparent' }
-  if (typeof value === 'string' && VALID_THEME_BGS.has(value)) {
+  if (isStr(value) && VALID_THEME_BGS.has(value)) {
     return { kind: 'token', token: value as ThemeBg }
   }
-  if (typeof value !== 'string' && typeof value !== 'number') return undefined
-  if (typeof value === 'string' && value.trim() === '') return undefined
+  if (!isStr(value) && !isNum(value)) return undefined
+  if (isStr(value) && value.trim() === '') return undefined
   try {
-    const color = parseColor(typeof value === 'string' ? value.trim() : value)
+    const color = parseColor(isStr(value) ? value.trim() : value)
     return { kind: 'color', color }
   }
   catch {
@@ -43,18 +44,18 @@ export function resolveBgAnsi(theme: Theme, spec: BgSpec): string | null {
   if (spec.kind === 'transparent') return null
   if (spec.kind === 'color') {
     const getColorMode = (theme as Partial<Theme>).getColorMode
-    const mode = typeof getColorMode === 'function' ? getColorMode.call(theme) : 'truecolor'
+    const mode = isFn(getColorMode) ? getColorMode.call(theme) : 'truecolor'
     return backgroundAnsi(spec.color, mode)
   }
 
   const getBgAnsi = (theme as Partial<Theme>).getBgAnsi
-  if (typeof getBgAnsi === 'function') {
+  if (isFn(getBgAnsi)) {
     const ansi = getBgAnsi.call(theme, spec.token)
     return ansi || null
   }
 
   const bgFn = (theme as Partial<Theme>).bg
-  if (typeof bgFn === 'function') {
+  if (isFn(bgFn)) {
     const sample = bgFn.call(theme, spec.token, ' ')
     const match = /^((?:\x1b\[[0-9;]*m)+) /.exec(sample)
     if (match?.[1]) return match[1]

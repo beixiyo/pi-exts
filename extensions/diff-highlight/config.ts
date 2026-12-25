@@ -48,6 +48,7 @@
 import type { ThemeBg, ThemeColor } from '@earendil-works/pi-coding-agent'
 import { type Color, parseColor } from '@earendil-works/pi-tui'
 import { readExtensionConfig, type SettingsReadOptions } from '../../lib/settings'
+import { asRecord, isNum, isStr } from '../../lib/is'
 
 const HARD_MAX_TOKENS = 1000
 
@@ -213,12 +214,6 @@ export function loadConfig(raw?: Record<string, unknown>, options?: SettingsRead
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
-}
-
 function parseDiffLayout(value: unknown): DiffLayoutMode | undefined {
   return value === 'auto' || value === 'split' || value === 'unified' ? value : undefined
 }
@@ -228,10 +223,10 @@ function parseAppearance(value: unknown): AppearanceMode | undefined {
 }
 
 function tryParseColor(value: unknown): Color | undefined {
-  if (typeof value !== 'string' && typeof value !== 'number') return undefined
-  if (typeof value === 'string' && value.trim() === '') return undefined
+  if (!isStr(value) && !isNum(value)) return undefined
+  if (isStr(value) && value.trim() === '') return undefined
   try {
-    return parseColor(typeof value === 'string' ? value.trim() : value)
+    return parseColor(isStr(value) ? value.trim() : value)
   }
   catch {
     return undefined
@@ -241,7 +236,7 @@ function tryParseColor(value: unknown): Color | undefined {
 function parseCardBg(value: unknown): CardBgSpec | undefined {
   if (value === 'native') return { kind: 'native' }
   if (value === 'transparent') return { kind: 'transparent' }
-  if (typeof value === 'string' && VALID_THEME_BGS.has(value)) {
+  if (isStr(value) && VALID_THEME_BGS.has(value)) {
     return { kind: 'token', token: value as ThemeBg }
   }
   const color = tryParseColor(value)
@@ -255,7 +250,7 @@ function parseFallbackBg(value: unknown, cardBg: CardBgSpec): FallbackBgSpec | u
     if (cardBg.kind === 'token' || cardBg.kind === 'color') return cardBg
     return { kind: 'transparent' }
   }
-  if (typeof value === 'string' && VALID_THEME_BGS.has(value)) {
+  if (isStr(value) && VALID_THEME_BGS.has(value)) {
     return { kind: 'token', token: value as ThemeBg }
   }
   const color = tryParseColor(value)
@@ -264,19 +259,19 @@ function parseFallbackBg(value: unknown, cardBg: CardBgSpec): FallbackBgSpec | u
 }
 
 function parseThemeColor(value: unknown): ThemeColor | undefined {
-  return typeof value === 'string' && VALID_THEME_COLORS.has(value)
+  return isStr(value) && VALID_THEME_COLORS.has(value)
     ? value as ThemeColor
     : undefined
 }
 
 function parseRatio(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+  return isNum(value) && Number.isFinite(value) && value >= 0 && value <= 1
     ? value
     : fallback
 }
 
 function parseIntRange(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+  return isNum(value) && Number.isInteger(value) && value >= min && value <= max
     ? value
     : fallback
 }
@@ -292,7 +287,7 @@ function parseLangMap(value: unknown, stripLeadingDot: boolean): Record<string, 
     if (rawVal === false) {
       result[key] = false
     }
-    else if (typeof rawVal === 'string' && rawVal.trim()) {
+    else if (isStr(rawVal) && rawVal.trim()) {
       result[key] = rawVal.trim().toLowerCase()
     }
   }

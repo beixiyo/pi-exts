@@ -13,7 +13,7 @@ export class AskUserSelectComponent implements Component, Focusable {
   private readonly message = new Text('', 1, 0)
   private readonly input: Editor
   private readonly checked = new Set<number>()
-  private readonly options: readonly string[]
+  private readonly options: readonly QuestionOption[]
   private readonly multiple: boolean
   private readonly allowInput: boolean
   private selectedIndex = 0
@@ -48,17 +48,14 @@ export class AskUserSelectComponent implements Component, Focusable {
     // 提交由组件负责，避免 Editor 的默认提交清空草稿
     this.input.disableSubmit = true
     const initial = question.initialAnswer
-    if (typeof initial === 'string') {
-      const index = this.options.indexOf(initial)
-      if (index >= 0) this.selectedIndex = index
-      else if (this.allowInput) this.input.setText(initial)
-    }
-    else if (initial && this.multiple) {
-      for (const option of initial) {
-        const index = this.options.indexOf(option)
-        if (index >= 0) this.checked.add(index)
+    if (initial) {
+      const selected = initial.selected.filter((index) => Number.isInteger(index) && index >= 0 && index < this.options.length)
+      if (this.multiple) {
+        for (const index of selected) this.checked.add(index)
+        this.noneSelected = isNoneAnswer(initial)
       }
-      this.noneSelected = initial.length === 0
+      else if (selected[0] !== undefined) this.selectedIndex = selected[0]
+      if (initial.custom !== undefined && this.allowInput) this.input.setText(initial.custom)
     }
 
     this.input.onChange = () => {
@@ -222,14 +219,13 @@ export class AskUserSelectComponent implements Component, Focusable {
     return this.options.length + (this.multiple ? 1 : 0)
   }
 
-  /** 未操作的多选题不能提交；空数组只能来自主动勾选「不选择」 */
+  /** 未操作的多选题不能提交；空答案只能来自主动勾选「不选择」 */
   private submit(): void {
     const value = this.input.getExpandedText()
-    const custom = value.trim()
+    const custom = this.allowInput ? value.trim() : ''
     if (this.multiple) {
-      const selections = [...this.checked].sort((a, b) => a - b).map((index) => this.options[index]!)
-      const answer = custom ? [...selections, custom] : selections
-      if (answer.length > 0 || this.noneSelected) this.confirm(answer)
+      const selected = [...this.checked].sort((a, b) => a - b)
+      if (selected.length > 0 || custom || this.noneSelected) this.confirm({ selected, ...(custom && { custom }) })
       else {
         this.message.setText(
           this.config.theme.fg(
@@ -243,8 +239,9 @@ export class AskUserSelectComponent implements Component, Focusable {
       }
       return
     }
-    // 保持纯输入题允许空字符串的既有契约
-    this.confirm(this.options.length === 0 ? value : custom || this.options[this.selectedIndex]!)
+    // 纯输入题保留原始文本（允许空字符串）；单选题的自定义文本替代选项
+    if (this.options.length === 0) this.confirm({ selected: [], custom: value })
+    else this.confirm(custom ? { selected: [], custom } : { selected: [this.selectedIndex] })
   }
 
   private confirm(answer: Answer): void {
@@ -334,22 +331,55 @@ export class AskUserSelectComponent implements Component, Focusable {
 
   private updateList(): void {
     this.listContainer.clear()
-    const options = this.multiple ? [...this.options, 'None of the above'] : this.options
+    const { theme } = this.config
+    const options = this.multiple ? [...this.options, { label: NONE_OF_THE_ABOVE }] : this.options
     for (const [index, option] of options.entries()) {
       const checked = index === this.options.length ? this.noneSelected : this.checked.has(index)
       const checkbox = this.multiple ? (checked ? '[x] ' : '[ ] ') : ''
       const text = index === this.selectedIndex
-        ? this.config.theme.fg('accent', `→ ${checkbox}${option}`)
-        : this.config.theme.fg('text', `  ${checkbox}${option}`)
+        ? theme.fg('accent', `→ ${checkbox}${option.label}`)
+        : theme.fg('text', `  ${checkbox}${option.label}`)
       this.listContainer.addChild(new Text(text, 1, 0))
+      if (option.description) {
+        // 描述与选项文字对齐，长文本由 Text 按终端宽度折行
+        const indent = ' '.repeat(2 + checkbox.length)
+        this.listContainer.addChild(new Text(theme.fg('muted', `${indent}${option.description}`), 1, 0))
+      }
     }
   }
 }
 
-/** 单题定义，与 ask_user 的 questions 数组项一致 */
+/** 多选题追加的互斥选项文案 */
+export const NONE_OF_THE_ABOVE = 'None of the above'
+
+/** 多选题提交时既未勾选也未输入，即用户主动选择了「None of the above」 */
+export function isNoneAnswer(answer: Answer): boolean {
+  return answer.selected.length === 0 && answer.custom === undefined
+}
+
+/** 选中项的 label，按 options 顺序 */
+export function selectedLabels(question: OneQuestion, answer: Answer): string[] {
+  return answer.selected.flatMap((index) => question.options?.[index]?.label ?? [])
+}
+
+/** 供界面回显的单行摘要 */
+export function summarizeAnswer(question: OneQuestion, answer: Answer): string {
+  if (question.multiple && isNoneAnswer(answer)) return '(none)'
+  const parts = [...selectedLabels(question, answer), ...(answer.custom === undefined ? [] : [answer.custom || '(empty)'])]
+  return parts.join(', ') || '(empty)'
+}
+
+/** 单题选项 */
+export interface QuestionOption {
+  label: string
+  /** 选项下方的补充说明，例如取舍或影响 */
+  description?: string
+}
+
+/** 单题定义 */
 export interface OneQuestion {
   question: string
-  options?: string[]
+  options?: QuestionOption[]
   /** 有选项时是否允许自定义文本
    * @default true
    */
@@ -364,8 +394,18 @@ export interface OneQuestion {
   placeholder?: string
 }
 
-/** 单题答案；空数组表示用户主动选择「不选择」，不是取消 */
-export type Answer = string | string[]
+/**
+ * 单题答案：选中项与用户输入分开记录，避免自定义文本与选项混淆
+ * - 单选题：选中一项，或输入自定义文本（此时 selected 为空）
+ * - 多选题：selected 与 custom 可同时存在；两者皆空表示主动选择「None of the above」
+ * - 纯输入题：只有 custom，可以是空字符串
+ */
+export interface Answer {
+  /** 选中项在 options 中的下标，升序 */
+  selected: number[]
+  /** 用户输入的自定义文本 */
+  custom?: string
+}
 
 /** 单题组件依赖与事件，生命周期和题间导航由调用方管理 */
 interface AskUserSelectOptions {

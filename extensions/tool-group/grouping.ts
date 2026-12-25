@@ -10,6 +10,7 @@
 import type { AssistantMessage, ToolResultMessage } from '@earendil-works/pi-ai'
 import type { CodemodeToolDetails, MessageStartEvent, SessionEntry } from '@earendil-works/pi-coding-agent'
 import type { ToolGroupConfig } from './config'
+import { isArr, isNum, isObj, isStr } from '../../lib/is'
 
 type AgentMessage = MessageStartEvent['message']
 export type CodemodeNestedCall = CodemodeToolDetails['calls'][number]
@@ -193,17 +194,17 @@ export function deriveToolGroups(input: DeriveGroupsInput): DerivedGroups {
 
 /** 判断 assistant 消息是否包含可见正文（仅空白不算） */
 export function hasVisibleAssistantText(message: AssistantMessage): boolean {
-  if (!Array.isArray(message.content)) return false
-  return message.content.some((block) => block.type === 'text' && typeof block.text === 'string' && block.text.trim().length > 0)
+  if (!isArr(message.content)) return false
+  return message.content.some((block) => block.type === 'text' && isStr(block.text) && block.text.trim().length > 0)
 }
 
 /** 提取 assistant 消息里的顶层 toolCall 块 */
 export function extractToolCalls(message: AssistantMessage): ExtractedToolCall[] {
-  if (!Array.isArray(message.content)) return []
+  if (!isArr(message.content)) return []
   const out: ExtractedToolCall[] = []
   for (const block of message.content) {
     if (block.type !== 'toolCall') continue
-    if (typeof block.id !== 'string' || typeof block.name !== 'string') continue
+    if (!isStr(block.id) || !isStr(block.name)) continue
     out.push({ id: block.id, name: block.name, arguments: block.arguments })
   }
   return out
@@ -214,7 +215,7 @@ export function extractToolCalls(message: AssistantMessage): ExtractedToolCall[]
  * 同时标注该思考段后是否尚未出现任何非空正文或工具调用（用于判断思考是否仍在流式输出）
  */
 export function extractThinkingRuns(message: AssistantMessage): ExtractedThinkingRun[] {
-  if (!Array.isArray(message.content)) return []
+  if (!isArr(message.content)) return []
   const runs: ExtractedThinkingRun[] = []
   let runIndex = 0
 
@@ -227,7 +228,7 @@ export function extractThinkingRuns(message: AssistantMessage): ExtractedThinkin
     for (; end < message.content.length; end++) {
       const candidate = message.content[end]
       if (!candidate || candidate.type !== 'thinking') break
-      const trimmed = typeof candidate.thinking === 'string' ? candidate.thinking.trim() : ''
+      const trimmed = isStr(candidate.thinking) ? candidate.thinking.trim() : ''
       if (trimmed) parts.push(trimmed)
     }
     i = end - 1
@@ -243,11 +244,11 @@ export function extractThinkingRuns(message: AssistantMessage): ExtractedThinkin
         hasFollowingVisibleContent = true
         break
       }
-      if (next.type === 'text' && typeof next.text === 'string' && next.text.trim().length > 0) {
+      if (next.type === 'text' && isStr(next.text) && next.text.trim().length > 0) {
         hasFollowingVisibleContent = true
         break
       }
-      if (next.type === 'thinking' && typeof next.thinking === 'string' && next.thinking.trim().length > 0) {
+      if (next.type === 'thinking' && isStr(next.thinking) && next.thinking.trim().length > 0) {
         hasFollowingVisibleContent = true
         break
       }
@@ -390,7 +391,7 @@ export function computeGroupDurationMs(members: readonly ToolGroupMember[], now 
   let sum = 0
   let hasDuration = false
   for (const member of members) {
-    if (typeof member.durationMs === 'number' && Number.isFinite(member.durationMs) && member.durationMs >= 0) {
+    if (isNum(member.durationMs) && Number.isFinite(member.durationMs) && member.durationMs >= 0) {
       sum += member.durationMs
       hasDuration = true
     }
@@ -400,22 +401,22 @@ export function computeGroupDurationMs(members: readonly ToolGroupMember[], now 
 
 function readDurationMs(message: ToolResultMessage): number | undefined {
   const value = (message as ToolResultMessage & { durationMs?: unknown }).durationMs
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+  return isNum(value) && Number.isFinite(value) && value >= 0 ? value : undefined
 }
 
 function extractCodemodeCalls(details: unknown): readonly CodemodeNestedCall[] | undefined {
-  if (!details || typeof details !== 'object') return undefined
+  if (!isObj(details)) return undefined
   const calls = (details as Partial<CodemodeToolDetails>).calls
-  if (!Array.isArray(calls)) return undefined
+  if (!isArr(calls)) return undefined
   return calls.filter((item): item is CodemodeNestedCall =>
-    Boolean(item && typeof item === 'object' && typeof item.name === 'string' && typeof item.status === 'string'),
+    Boolean(isObj(item) && isStr(item.name) && isStr(item.status)),
   )
 }
 
 function extractFirstErrorLine(content: readonly ContentBlock[] | undefined, fallback?: string): string | undefined {
-  if (Array.isArray(content)) {
+  if (isArr(content)) {
     for (const block of content) {
-      if (block.type !== 'text' || typeof block.text !== 'string') continue
+      if (block.type !== 'text' || !isStr(block.text)) continue
       const line = (block.text as string)
         .split(/\r?\n/)
         .map((item: string) => item.trim())

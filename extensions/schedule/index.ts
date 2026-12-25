@@ -25,6 +25,7 @@ import { acquireSessionLock, type SessionLock } from './session-lock'
 import { loadSessionJobs, SESSION_CHANGE_TYPE } from './store'
 import { createScheduleTool } from './tool'
 import type { ScheduleConfig, ScheduleTriggerDetails, ScheduleWidgetMode } from './types'
+import { isNum, isStr } from '../../lib/is'
 
 const STATUS_KEY = 'schedule'
 const WIDGET_KEY = 'schedule'
@@ -66,7 +67,7 @@ export function registerScheduleExtension(
 
   const syncUi = () => {
     const ctx = currentCtx
-    if (!ctx?.hasUI) return
+    if (!ctx?.hasUI || ctx.mode !== 'tui') return
 
     const now = nowFn()
     const active = engine.listJobs({ includeInactive: false })
@@ -249,8 +250,8 @@ export function registerScheduleExtension(
       return
     }
 
-    // 倒计时文本随时间推进：仅当展示文本变化时才重绘，1s 粒度保证 < 1m 时秒级顺滑跳动
-    if (ctx.hasUI && interactiveMode && options.enableTimer !== false) {
+    // 倒计时文本随时间推进：仅在 TUI 下定时重绘，避免 RPC 模式下每秒空发 setStatus
+    if (ctx.hasUI && ctx.mode === 'tui' && options.enableTimer !== false) {
       uiRefreshTimer = setInterval(() => {
         syncUi()
       }, 1000)
@@ -270,7 +271,7 @@ export function registerScheduleExtension(
   pi.on('session_shutdown', (_event, ctx) => {
     stopSchedule()
     emitStatusTone(undefined)
-    if (ctx.hasUI) {
+    if (ctx.hasUI && ctx.mode === 'tui') {
       ctx.ui.setStatus(STATUS_KEY, undefined)
       ctx.ui.setWidget(WIDGET_KEY, undefined)
     }
@@ -296,7 +297,7 @@ export function registerScheduleExtension(
     if (event.messageType === 'user') return engine.onAgentRunStart('user')
     if (event.message.customType !== TRIGGER_MESSAGE_TYPE) return
     const details = event.message.details as Partial<ScheduleTriggerDetails> | undefined
-    if (typeof details?.jobId !== 'string' || typeof details.runNumber !== 'number') return
+    if (!isStr(details?.jobId) || !isNum(details.runNumber)) return
     engine.onAgentRunStart({ jobId: details.jobId, runNumber: details.runNumber })
   })
 
